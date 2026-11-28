@@ -1,0 +1,1198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#091418">
+<meta name="description" content="Pilot a survey drone through a flooded research station. A short, original 3D maze-flight game.">
+<title>Brine Relay</title><link rel="icon" href="data:,">
+<style>
+:root {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #edfaf7;
+  background: #071417;
+  --ink: #edfaf7;
+  --muted: #9cb9b9;
+  --mint: #98ffe4;
+  --pressure: #85e0ff;
+  --thermal: #ffc46f;
+}
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; }
+button { color: inherit; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--mint); outline-offset: 4px; }
+[hidden] { display: none !important; }
+#flight, .glass { position: fixed; inset: 0; width: 100%; height: 100%; }
+.glass {
+  pointer-events: none;
+  box-shadow: inset 0 0 20vmin #020a0c90;
+  background: linear-gradient(180deg, #06121136, transparent 24%, transparent 72%, #04101155);
+}
+.overlay {
+  position: fixed; inset: 0; display: grid; align-items: center;
+  background: linear-gradient(90deg, #061214f9 0%, #061214ed 29%, #0612149c 53%, #06121426 100%);
+  overflow: auto; padding: clamp(24px, 6vw, 106px);
+}
+.overlay.centered { justify-items: center; background: #041215af; padding: 18px; }
+.panel { width: min(540px, 100%); }
+.compact, .chart-panel {
+  background: #0a1b1ff7; border: 1px solid #335359;
+  box-shadow: 0 18px 80px #0008;
+  padding: clamp(24px, 4vw, 46px);
+}
+.chart-panel { width: min(640px, 100%); }
+.eyebrow, .splash-footer, .samples, .run-stats, .map-caption {
+  font-family: Consolas, "Courier New", monospace;
+  letter-spacing: .13em; font-size: .72rem; font-weight: 600;
+}
+.eyebrow { display: flex; align-items: center; gap: 9px; color: var(--mint); line-height: 1.4; }
+.status-dot { width: 7px; height: 7px; background: var(--mint); box-shadow: 0 0 12px #98ffe4ab; flex: none; border-radius: 50%; }
+h1, h2 { font-weight: 780; letter-spacing: -.07em; margin: 0; line-height: .9; text-wrap: balance; }
+h1 { margin: .28em 0 .21em; font-size: clamp(4rem, 10.8vw, 9.3rem); }
+h1 span { color: var(--mint); }
+h2 { font-size: clamp(2.6rem, 6vw, 4rem); margin-top: .22em; margin-bottom: .35em; }
+.lede { font-size: clamp(.97rem, 1.35vw, 1.12rem); line-height: 1.6; max-width: 385px; color: #c4d9d8; margin: 0 0 23px; }
+em { font-style: normal; font-weight: 650; }
+.thermal { color: var(--thermal); }
+.pressure { color: var(--pressure); }
+.actions, .secondary-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.primary, .secondary, .secondary-actions button, .floor-tabs button {
+  min-height: 42px; border: 1px solid #38575b; padding: .5em .9em;
+  font-weight: 650; background: #112a30; border-radius: 4px;
+}
+.primary {
+  display: inline-flex; align-items: center; justify-content: space-between;
+  min-width: 154px; min-height: 47px; gap: 15px; padding-inline: 14px;
+  color: #051b18; background: var(--mint); border-color: var(--mint);
+  box-shadow: 0 0 25px #98ffe432;
+}
+.primary:hover { background: #c3ffef; }
+.secondary { background: #102328b0; }
+.secondary:hover, .secondary-actions button:hover, .floor-tabs button:hover { background: #234348; }
+.controls-slot { margin-top: 25px; }
+.control-grid {
+  border-block: 1px solid #37535a;
+  padding-block: 12px; display: grid; gap: 9px 23px;
+  grid-template-columns: repeat(2, minmax(0, max-content)); color: #c0d3d4; font-size: .81rem;
+}
+kbd {
+  font: 600 .72rem Consolas, "Courier New", monospace; color: #edfaf7;
+  padding: .12em .36em; background: #182c32; border: 1px solid #446165;
+  border-radius: 3px; white-space: nowrap;
+}
+.splash-footer { margin-top: 15px; color: #9db9bc; display: flex; flex-wrap: wrap; gap: 6px 24px; }
+.secondary-actions { margin-top: 18px; }
+.run-stats { display: grid; grid-template-columns: repeat(3, 1fr); color: #b8cecf; gap: 12px; margin: 24px 0; }
+.run-stats b { display: block; font-size: 1.55rem; margin: 0 0 5px; color: var(--ink); letter-spacing: normal; }
+.hud {
+  position: fixed; inset: 0; pointer-events: none;
+  padding: clamp(12px, 2.5vw, 31px); text-shadow: 0 2px 3px #001013;
+}
+.hud-top, .hud-bottom { position: absolute; inset-inline: inherit; left: inherit; right: inherit; display: flex; justify-content: space-between; gap: 8px; }
+.hud-top { inset: clamp(12px, 2.5vw, 31px) clamp(12px, 2.5vw, 31px) auto; }
+.hud-bottom { inset: auto clamp(12px, 2.5vw, 31px) clamp(12px, 2.5vw, 31px); align-items: end; }
+.instrument { background: #071a20df; border: 1px solid #a6d6d363; padding: 9px 13px; border-radius: 3px; }
+.rule { display: inline-block; width: 13px; height: 1px; background: #83c9bf; }
+.objective p { font-weight: 650; margin: .25em 0 .48em; }
+.samples { display: flex; gap: 14px; letter-spacing: .02em; }
+.sample { opacity: .86; }
+.sample i { display: inline-block; width: 7px; height: 7px; border: 1px solid currentColor; transform: rotate(45deg); margin-right: 5px; }
+.sample.collected i { background: currentColor; box-shadow: 0 0 7px currentColor; }
+.readout { text-align: right; min-width: 106px; }
+.readout .eyebrow { justify-content: end; }
+#elapsed { font: 650 1.32rem Consolas, monospace; letter-spacing: .04em; margin-block: 3px; }
+.hud button { pointer-events: auto; background: #0c242bfa; border: 1px solid #5b868a; border-radius: 3px; padding: 6px 8px; font-size: .79rem; }
+.hud button:hover { background: #255057; }
+.readout button { padding: 3px 8px; }
+.hud-keys { display: flex; flex-wrap: wrap; gap: 4px; justify-content: end; }
+.nav-readout { display: grid; gap: 4px; min-width: 145px; }
+#speed { font: 600 .7rem Consolas, monospace; color: #abd0d2; }
+.reticle { position: absolute; display: grid; place-items: center; top: 50%; left: 50%; width: 34px; height: 34px; transform: translate(-50%,-50%); }
+.reticle span { position: absolute; inset-block: 6px; width: 5px; border: 1px solid #eafff0b0; }
+.reticle span:first-child { left: 0; border-right: 0; }
+.reticle span:nth-child(2) { right: 0; border-left: 0; }
+.reticle b { width: 3px; height: 3px; background: #f0ffef; border-radius: 50%; }
+.bearing { position: absolute; left: 50%; bottom: 8.5%; transform: translateX(-50%); text-align: center; font: 600 .72rem Consolas, monospace; letter-spacing: .12em; color: #c0f0e7; }
+.pulse, .toast { position: absolute; left: 50%; max-width: 82%; transform: translateX(-50%); padding: 7px 12px; border: 1px solid #5b868a; background: #082028eb; text-align: center; border-radius: 3px; color: #d1fff0; font-size: .86rem; }
+.pulse { top: 62%; }
+.toast { top: 22%; }
+.floor-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 8px; }
+.floor-tabs button { min-height: 34px; font-size: .81rem; }
+.floor-tabs button[aria-pressed=true] { border-color: var(--mint); color: var(--mint); }
+#map { display: block; width: 100%; border: 1px solid #29464d; background: #08171b; }
+.map-caption { margin: 10px 0 17px; line-height: 1.5; letter-spacing: .02em; color: #b9d0d0; }
+body.hit .glass { box-shadow: inset 0 0 7vmin #ee925898, inset 0 0 20vmin #020a0c90; }
+@media (max-height: 730px) {
+  .splash h1 { font-size: clamp(3rem, 11vh, 6rem); }
+  .splash .controls-slot { margin-top: 15px; }
+  .splash .lede { margin-bottom: 15px; }
+}
+@media (max-width: 550px) {
+  .overlay { background: #061214d9; }
+  .control-grid { font-size: .72rem; gap: 8px; }
+  .control-grid kbd { font-size: .65rem; }
+  .bearing { bottom: 105px; }
+  .hud-top .eyebrow { font-size: .56rem; }
+  .hud-keys kbd { display: none; }
+}
+
+</style>
+</head>
+<body>
+<canvas id="flight" aria-label="View from the survey drone"></canvas>
+<div class="glass" aria-hidden="true"></div>
+<div class="hud" id="hud" hidden>
+  <header class="hud-top">
+    <div class="instrument objective">
+      <div class="eyebrow">BRINE RELAY</div>
+      <p id="objective"></p>
+      <div class="samples">
+        <span id="thermal" class="sample thermal"><i></i>Thermal</span>
+        <span id="pressure" class="sample pressure"><i></i>Pressure</span>
+      </div>
+    </div>
+    <div class="instrument readout">
+      <div id="deck" class="eyebrow"></div>
+      <div id="elapsed"></div>
+      <button id="pause" type="button" title="Pause (Escape)"><kbd>Esc</kbd> Pause</button>
+    </div>
+  </header>
+  <div class="reticle" aria-hidden="true"><span></span><span></span><b></b></div>
+  <div class="bearing" id="bearing" aria-label="Orientation"></div>
+  <div class="pulse" id="pulse" hidden></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <footer class="hud-bottom">
+    <div class="instrument nav-readout">
+      <span class="eyebrow">CURRENT BAY</span>
+      <strong id="room"></strong>
+      <span id="speed"></span>
+    </div>
+    <nav class="hud-keys" aria-label="Flight assistance">
+      <button id="chart" type="button"><kbd>M</kbd> Chart</button>
+      <button id="ping" type="button"><kbd>H</kbd> Sonar</button>
+      <button id="level" type="button"><kbd>F</kbd> Level</button>
+    </nav>
+  </footer>
+</div>
+<section id="overlay" class="overlay" aria-labelledby="heading"></section>
+<template id="briefing">
+  <div class="panel splash">
+    <div class="eyebrow"><b class="status-dot"></b> HADAL FIELD STATION</div>
+    <h1 id="heading">Brine<br>Relay<span>.</span></h1>
+    <p class="lede">The station is flooded. Pilot a survey drone through its service bays, recover the <em class="thermal">thermal</em> and <em class="pressure">pressure</em> recordings, then reach the uplink.</p>
+    <div class="actions">
+      <button class="primary" id="start" type="button">Launch drone <span aria-hidden="true">→</span></button>
+      <button class="secondary" id="mouseMode" type="button" aria-pressed="true">Mouse look on</button>
+    </div>
+    <div class="controls-slot"></div>
+    <div class="splash-footer"><span>Desktop · keyboard + mouse</span><span data-build></span></div>
+  </div>
+</template>
+<template id="controls">
+  <div class="control-grid" aria-label="Flight controls">
+    <div><kbd>W A S D</kbd> Thrust / strafe</div><div><kbd>Space</kbd> / <kbd>C</kbd> Rise / dive</div>
+    <div><kbd>Mouse</kbd> / <kbd>↑ ↓ ← →</kbd> Look</div><div><kbd>Q</kbd> / <kbd>E</kbd> Roll</div>
+    <div><kbd>Shift</kbd> Brake</div><div><kbd>F</kbd> Level · <kbd>R</kbd> Recover</div>
+  </div>
+</template>
+<template id="pausePanel">
+  <div class="panel compact">
+    <div class="eyebrow">HADAL FIELD STATION</div>
+    <h2 id="heading">Flight paused</h2>
+    <div class="actions"><button class="primary" id="resume" type="button">Resume flight</button><button class="secondary" id="optionsMouse" type="button"></button></div>
+    <div class="controls-slot"></div>
+    <div class="secondary-actions"><button id="audioToggle" type="button"></button><button id="restart" type="button">Restart survey</button></div>
+  </div>
+</template>
+<template id="chartPanel">
+  <div class="panel chart-panel">
+    <div class="eyebrow">STATION CHART</div>
+    <h2 id="heading">Hadal Field Station</h2>
+    <div id="floorTabs" class="floor-tabs" aria-label="Station decks"></div>
+    <canvas id="map" width="570" height="278" aria-label="Station floor plan. Solid rooms have been visited. Dashed rooms are exits from known rooms."></canvas>
+    <p id="mapCaption" class="map-caption"></p>
+    <div class="actions"><button class="primary" id="closeChart" type="button">Resume flight</button></div>
+  </div>
+</template>
+<template id="finishPanel">
+  <div class="panel compact finish">
+    <div class="eyebrow"><b class="status-dot"></b> UPLINK / TRANSMISSION COMPLETE</div>
+    <h2 id="heading">Survey complete</h2>
+    <p class="lede">Both recordings made it to the surface.</p>
+    <div class="run-stats" id="stats"></div>
+    <div class="actions"><button class="primary" id="replay" type="button">Fly again <span aria-hidden="true">↻</span></button></div>
+  </div>
+</template>
+<script>
+'use strict';
+
+const BUILD = '1.0.0';
+const SIZE = 8;
+const HALF = SIZE / 2;
+const RADIUS = .52;
+const OPEN = 3.22;
+const START = [0, 0, 1.4];
+const UP = [0, 1, 0];
+const DIRS = [[1,0,0], [-1,0,0], [0,1,0], [0,-1,0], [0,0,1], [0,0,-1]];
+const WHITE = [.64,.81,.80];
+const MINT = [.28,.98,.75];
+const BLUE = [.28,.72,1];
+const GOLD = [1,.59,.24];
+const NEUTRAL = [.40,.63,.66];
+const ROSE = [.91,.45,.33];
+
+const bays = [
+  ['dock',      [ 0, 0, 0], 'Launch Dock',     MINT,    ['hub']],
+  ['hub',       [ 0, 0,-1], 'Crosswell',       WHITE,   ['paint', 'lift', 'spine', 'blind']],
+  ['paint',     [ 1, 0,-1], 'Cable Gallery',   GOLD,    ['drop']],
+  ['drop',      [ 2, 0,-1], 'Intake Crown',    GOLD,    ['under']],
+  ['under',     [ 2,-1,-1], 'Intake Sump',     GOLD,    ['furnace']],
+  ['furnace',   [ 2,-1,-2], 'Heat Exchanger',  GOLD,    ['thermal']],
+  ['thermal',   [ 1,-1,-2], 'Thermal Vault',   GOLD,    ['return']],
+  ['return',    [ 0,-1,-2], 'Return Shaft',    GOLD,    ['spine']],
+  ['lift',      [ 0, 1,-1], 'Pressure Riser',  BLUE,    ['high']],
+  ['high',      [ 0, 2,-1], 'Riser Head',      BLUE,    ['vanes']],
+  ['vanes',     [ 0, 2,-2], 'Vane Gallery',    BLUE,    ['drift']],
+  ['drift',     [-1, 2,-2], 'Balance Lock',    BLUE,    ['pressure']],
+  ['pressure',  [-1, 2,-3], 'Pressure Vault',  BLUE,    []],
+  ['spine',     [ 0, 0,-2], 'Signal Spine',    MINT,    ['bend']],
+  ['bend',      [ 0, 0,-3], 'Antenna Foot',    MINT,    ['mast']],
+  ['mast',      [ 0, 1,-3], 'Antenna Head',    MINT,    ['uplink']],
+  ['uplink',    [ 0, 1,-4], 'Uplink',          MINT,    []],
+  ['blind',     [-1, 0,-1], 'Sealed Lock',     ROSE,    []]
+].map(([id, cell, name, color, links]) => ({
+  id, cell, name, color, links, center: cell.map(axis => axis * SIZE), exits: new Map()
+}));
+
+const byId = new Map(bays.map(bay => [bay.id, bay]));
+const byCell = new Map(bays.map(bay => [bay.cell.join(','), bay]));
+for (const bay of bays) for (const link of bay.links) {
+  const neighbor = byId.get(link);
+  const direction = difference(neighbor.cell, bay.cell);
+  const index = DIRS.findIndex(axis => axis.every((value, i) => value === direction[i]));
+  if (index < 0) throw new Error('Non-adjacent bay: ' + link);
+  bay.exits.set(index, neighbor);
+  neighbor.exits.set(index ^ 1, bay);
+}
+const pickups = [
+  { id: 'thermal', label: 'Thermal recording', color: GOLD },
+  { id: 'pressure', label: 'Pressure recording', color: BLUE },
+  { id: 'uplink', label: 'Uplink', color: MINT }
+].map(item => ({ ...item, position: byId.get(item.id).center }));
+
+const portalText = new Map([
+  ['dock/hub','CROSSWELL'], ['hub/dock','LAUNCH DOCK'],
+  ['hub/paint','THERMAL / EAST'], ['hub/lift','PRESSURE / UP'],
+  ['hub/spine','UPLINK / NORTH'], ['hub/blind','SEALED LOCK'],
+  ['drop/under','THERMAL / DOWN'], ['under/drop','CROSSWELL / UP'],
+  ['high/vanes','PRESSURE / NORTH'], ['vanes/drift','PRESSURE / WEST'],
+  ['thermal/return','CROSSWELL VIA RISER'], ['spine/return','THERMAL / DOWN'],
+  ['return/spine','UPLINK / UP'], ['bend/mast','UPLINK / UP'],
+  ['mast/uplink','UPLINK'], ['drift/pressure','PRESSURE VAULT'], ['furnace/thermal','THERMAL VAULT']
+]);
+
+function difference(a, b) { return a.map((v,i) => v - b[i]); }
+function add(a, b) { return a.map((v,i) => v + b[i]); }
+function scale(a, value) { return a.map(v => v * value); }
+function dot(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+function cross(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+function length(v) { return Math.hypot(...v); }
+function unit(v) { const size = length(v); return size ? scale(v, 1/size) : [0,0,0]; }
+function clamp(value, min, max) { return Math.min(max, Math.max(min, value)); }
+function lerp(a,b,t) { return a + (b-a)*t; }
+function mix(a,b,t) { return a.map((value,i) => lerp(value,b[i],t)); }
+function rotate(v, axis, angle) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return add(add(scale(v,c), scale(cross(axis,v),s)), scale(axis,dot(axis,v)*(1-c)));
+}
+function facing(forward, up = UP) {
+  let right = unit(cross(forward, up));
+  if (length(right) < .00001) right = [1,0,0];
+  return { forward: unit(forward), right, up: unit(cross(right, forward)) };
+}
+function changeView(view, yaw, pitch, roll) {
+  let { forward, right, up } = view;
+  if (yaw) {
+    forward = rotate(forward, up, yaw);
+    right = rotate(right, up, yaw);
+  }
+  if (pitch) forward = rotate(forward, right, pitch);
+  up = unit(cross(right, forward));
+  if (roll) up = rotate(up, forward, roll);
+  return facing(forward, up);
+}
+function cellAt(position) { return position.map(v => Math.floor((v + HALF) / SIZE)); }
+function bayAt(position) { return byCell.get(cellAt(position).join(',')); }
+
+// Sweep with bounded substeps. The axis-aligned hull clears square portal apertures
+// and checks every simultaneously touched face, including corridor corners.
+function hullFits(position) {
+  const cell = cellAt(position);
+  const bay = byCell.get(cell.join(','));
+  if (!bay) return false;
+  const local = difference(position, bay.center);
+  for (let axis = 0; axis < 3; axis++) {
+    if (Math.abs(local[axis]) + RADIUS <= HALF) continue;
+    const direction = axis * 2 + (local[axis] < 0 ? 1 : 0);
+    if (!bay.exits.has(direction)) return false;
+    for (let tangent = 0; tangent < 3; tangent++) {
+      if (tangent !== axis && Math.abs(local[tangent]) + RADIUS > OPEN) return false;
+    }
+  }
+  return true;
+}
+function sweep(position, velocity, seconds) {
+  const result = position.slice();
+  const finalVelocity = velocity.slice();
+  let impact = 0;
+  const pieces = Math.max(1, Math.ceil(length(velocity) * seconds / .16));
+  const step = seconds / pieces;
+  for (let piece = 0; piece < pieces; piece++) {
+    for (let axis = 0; axis < 3; axis++) {
+      const old = result[axis];
+      result[axis] += finalVelocity[axis] * step;
+      if (!hullFits(result)) {
+        result[axis] = old;
+        impact = Math.max(impact, Math.abs(finalVelocity[axis]));
+        finalVelocity[axis] = 0;
+      }
+    }
+  }
+  return { position: result, velocity: finalVelocity, impact };
+}
+function nextBay(from, targets) {
+  const queue = [{ bay: from, step: null }];
+  const visited = new Set([from.id]);
+  for (const { bay, step } of queue) {
+    if (targets.includes(bay.id)) return { target: bay, step };
+    for (const neighbor of bay.exits.values()) {
+      if (visited.has(neighbor.id)) continue;
+      // Guide outbound surveys via the marked intake branch. The return
+      // shaft remains physically open in both directions for exploration.
+      if (targets.includes('thermal') && bay.id === 'spine' && neighbor.id === 'return') continue;
+      visited.add(neighbor.id);
+      queue.push({ bay: neighbor, step: step || neighbor });
+    }
+  }
+  return null;
+}
+function heading(vector) {
+  if (Math.abs(vector[1]) > .73) return vector[1] > 0 ? 'UP' : 'DOWN';
+  const angle = Math.atan2(vector[0], -vector[2]);
+  const labels = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  return labels[(Math.round(angle * 4 / Math.PI) + 8) % 8];
+}
+function fullDirection(vector) {
+  const short = heading(unit(vector));
+  const labels = {N:'north', NE:'northeast', E:'east', SE:'southeast', S:'south', SW:'southwest', W:'west', NW:'northwest', UP:'up', DOWN:'down'};
+  return labels[short];
+}
+
+const canvas = document.querySelector('#flight');
+const gl = canvas.getContext('webgl', { alpha: false, antialias: true, powerPreference: 'high-performance' });
+
+function buildRenderer() {
+  if (!gl) throw new Error('This browser could not start WebGL.');
+  const vertex = `
+    attribute vec3 p, n, color;
+    attribute vec2 uv;
+    attribute float material;
+    uniform vec3 eye, right, up, forward, pivot;
+    uniform vec2 lens, spin;
+    varying vec3 world, normal, tint;
+    varying vec2 tex;
+    varying float kind, depth;
+    vec3 turn(vec3 v) { return vec3(v.x*spin.x + v.z*spin.y, v.y, v.z*spin.x - v.x*spin.y); }
+    void main() {
+      world = pivot + turn(p - pivot);
+      normal = turn(n);
+      vec3 q = world - eye;
+      depth = dot(q, forward);
+      gl_Position = vec4(dot(q,right)*lens.x, dot(q,up)*lens.y, depth*1.0023-.145, depth);
+      tint = color;
+      tex = uv;
+      kind = material;
+    }`;
+  const fragment = `
+    precision highp float;
+    uniform vec3 eye, forward;
+    uniform sampler2D signs;
+    uniform float time, flash;
+    varying vec3 world, normal, tint;
+    varying vec2 tex;
+    varying float kind, depth;
+    void main() {
+      float range = distance(world, eye);
+      vec3 ray = normalize(world-eye);
+      vec3 fog = vec3(.037,.115,.128);
+      vec3 col;
+      if(kind > 1.5) {
+        vec4 ink = texture2D(signs,tex);
+        col = ink.rgb * (.79 + .21 * exp(-range*.02));
+      } else if(kind > .5) {
+        col = tint * (1.12 + .1 * sin(time*1.8 + world.y*.35));
+        col += tint * flash *.3;
+      } else {
+        vec3 axis = abs(normal);
+        vec2 wall = axis.x > .75 ? world.zy : (axis.y > .75 ? world.xz : world.xy);
+        vec2 grid = abs(fract((wall + vec2(4.0,4.0)) / vec2(2.0,1.99)) - .5);
+        float seam = smoothstep(.476,.495,max(grid.x,grid.y));
+        vec2 lv = fract((wall + 4.0) / 2.0);
+        float bolt = 1.0-smoothstep(.018,.038,length(abs(lv-.5)-.435));
+        float plate = .94 + .08*sin(floor(wall.x*.5)*1.8 + floor(wall.y*.5)*1.1);
+        float brushed = .97 + .03*sin(wall.y*83.0) * (1.0-smoothstep(4.0,12.0,range));
+        float center = pow(max(0.0,dot(ray,forward)),13.0);
+        float incidence = max(.22, abs(dot(ray,normalize(normal))));
+        float lamp = (center*.68+.11)*incidence*exp(-range*.065);
+        float side = dot(normal, vec3(.14,.36,-.22)) + .52;
+        float falloff = .37 + side*.3 + lamp + flash*.25;
+        col = tint * falloff * plate * brushed * (1.0-seam*.35);
+        col += vec3(.11,.14,.14) * bolt * (side*.25+lamp);
+      }
+      float haze = 1.0-exp(-range*.028);
+      col = mix(col,fog,haze*.81);
+      gl_FragColor = vec4(col,1.0);
+    }`;
+
+  function compile(type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    return shader;
+  }
+  const program = gl.createProgram();
+  gl.attachShader(program, compile(gl.VERTEX_SHADER, vertex));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragment));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const loc = Object.fromEntries(['eye','right','up','forward','pivot','lens','spin','signs','time','flash']
+    .map(key => [key, gl.getUniformLocation(program,key)]));
+  const attribute = Object.fromEntries(['p','n','color','uv','material'].map(key => [key, gl.getAttribLocation(program,key)]));
+
+  let data = [];
+  const atlas = document.createElement('canvas');
+  atlas.width = 1024;
+  atlas.height = 1024;
+  const art = atlas.getContext('2d');
+  let signCount = 0;
+  const uvBlank = [[0,0],[0,0],[0,0],[0,0]];
+
+  function signArt(label, rgb, arrow) {
+    const col = signCount % 4, row = Math.floor(signCount / 4);
+    signCount++;
+    if (row >= 16) throw new Error('Station sign atlas is full.');
+    const x = col * 256, y = row * 64;
+    const color = 'rgb(' + rgb.map(value => Math.round(255 * value)).join(',') + ')';
+    art.fillStyle = '#0e262b';
+    art.fillRect(x,y,256,64);
+    art.strokeStyle = color;
+    art.lineWidth = 2;
+    art.strokeRect(x+4,y+4,248,56);
+    art.fillStyle = color;
+    art.fillRect(x+12,y+12,4,40);
+    art.font = '700 20px Consolas, monospace';
+    art.textBaseline = 'middle';
+    art.fillText(label,x+23,y+33,arrow ? 186 : 218);
+    if (arrow) {
+      art.font = '700 25px Segoe UI Symbol';
+      art.fillText(arrow,x+219,y+32);
+    }
+    const a = (x+.75)/1024, b = (x+255.25)/1024;
+    const c = (y+.75)/1024, d = (y+63.25)/1024;
+    return [[a,d],[b,d],[b,c],[a,c]];
+  }
+  function tri(vertices, normal, color, kind, uv) {
+    for (let i = 0; i < 3; i++) data.push(...vertices[i], ...normal, ...color, ...uv[i], kind);
+  }
+  function quad(center, u, v, w, h, normal, color, kind = 0, uv = uvBlank) {
+    const at = (x,y) => add(add(center,scale(u,x*w)),scale(v,y*h));
+    const q = [at(-1,-1),at(1,-1),at(1,1),at(-1,1)];
+    tri([q[0],q[1],q[2]], normal,color,kind,[uv[0],uv[1],uv[2]]);
+    tri([q[0],q[2],q[3]], normal,color,kind,[uv[0],uv[2],uv[3]]);
+  }
+  function basis(normal) {
+    const up = Math.abs(normal[1]) > .5 ? [0,0,normal[1] > 0 ? -1 : 1] : UP;
+    return [cross(up,normal), up];
+  }
+  function cube(center, extents, color, kind = 0) {
+    for (const normal of DIRS) {
+      const [u,v] = basis(normal);
+      const extent = axis => extents[axis.findIndex(value => value !== 0)];
+      quad(add(center,scale(normal,extent(normal))),u,v,extent(u),extent(v),normal,color,kind);
+    }
+  }
+  function sign(center,u,v,normal,label,color,width=2.15,arrow='') {
+    quad(center,u,v,width,width/4,normal,color,2,signArt(label,color,arrow));
+  }
+  const metal = [.24,.34,.37], deckMetal = [.27,.36,.37], rubber = [.09,.16,.17];
+
+  for (const bay of bays) {
+    const { center, color } = bay;
+    const hue = mix(metal,color,.13);
+    for (let i = 0; i < DIRS.length; i++) {
+      const dir = DIRS[i], normal = scale(dir,-1);
+      const [u,v] = basis(normal);
+      const neighbor = bay.exits.get(i);
+      const base = add(center,scale(dir,HALF));
+      const point = (x,y,offset=0) => add(add(add(base,scale(u,x)),scale(v,y)),scale(normal,offset));
+      const face = (x,y,w,h,offset,shade,kind=0) => quad(point(x,y,offset),u,v,w,h,normal,shade,kind);
+      if (neighbor) {
+        const frame = neighbor.id === 'hub' ? color : neighbor.color;
+        const rim = (HALF-OPEN)/2;
+        const strip = OPEN+rim;
+        face(-strip,0,rim,HALF,.009,mix(rubber,frame,.14));
+        face(strip,0,rim,HALF,.009,mix(rubber,frame,.14));
+        face(0,strip,OPEN,rim,.009,mix(rubber,frame,.14));
+        face(0,-strip,OPEN,rim,.009,mix(rubber,frame,.14));
+        face(-3.39,0,.045,2.74,.027,frame,1);
+        face(3.39,0,.045,2.74,.027,frame,1);
+        face(0,3.39,2.75,.039,.027,frame,1);
+        const key = bay.id+'/'+neighbor.id;
+        const label = portalText.get(key);
+        if (label) {
+          // Put wayfinding within the solid frame so it never occludes the route.
+          sign(point(0,-3.604,.048),u,v,normal,label,frame,1.26);
+        }
+        if (i === 2 || i === 3) {
+          // Offset plaques on the shaft walls can be read while flying level.
+          const toward = [0,0,1];
+          const labelPos = add(center,[0,i === 2 ? 2.34 : -2.36,-3.84]);
+          if (!bay.exits.has(5)) sign(labelPos,[1,0,0],UP,toward,label || neighbor.name.toUpperCase(),frame,1.84,i === 2 ? '↑' : '↓');
+        }
+        continue;
+      }
+      face(0,0,HALF,HALF,.008,i === 3 ? deckMetal : hue);
+      face(0,3.68,HALF,.045,.022,mix(rubber,color,.22));
+      face(0,-3.68,HALF,.045,.022,mix(rubber,color,.22));
+      face(-3.66,0,.07,HALF,.026,rubber);
+      face(3.66,0,.07,HALF,.026,rubber);
+      if (i === 2 || i === 3) {
+        for (const a of [-2.75,2.75]) {
+          face(a,0,.16,3.3,.031,rubber);
+          face(a,0,.026,2.85,.044,mix(color,WHITE,.22),1);
+        }
+        if (i === 3) {
+          for (const a of [-.14,.14]) {
+            for(let j = -2; j <= 2; j++) face(a,j*1.26,.023,.39,.027,mix(color,metal,.54));
+          }
+        }
+      } else {
+        face(0,3.14,2.85,.13,.036,rubber);
+        face(0,3.14,2.45,.026,.046,mix(color,WHITE,.33),1);
+        face(-2.88,-2.61,.34,.71,.045,mix(hue,rubber,.48));
+        for (let j=0;j<4;j++) face(-2.88,-3.05 + j*.27,.28,.039,.067,rubber);
+        face(2.7,-2.92,.50,.28,.048,mix(hue,rubber,.4));
+        face(2.65,-2.86,.14,.05,.069,color,1);
+      }
+    }
+  }
+  function wallPlaque(id, wall, x, y, label, width, arrow='') {
+    const bay = byId.get(id), dir = DIRS[wall], normal = scale(dir,-1);
+    if (bay.exits.has(wall)) throw new Error('Plaque in open passage: ' + label);
+    const [u,v] = basis(normal);
+    const center = add(add(add(bay.center,scale(dir,3.92)),scale(u,x)),scale(v,y));
+    sign(center,u,v,normal,label,bay.color,width,arrow);
+  }
+  wallPlaque('dock',4,0,.67,'07 / LAUNCH DOCK',2.78);
+  wallPlaque('dock',0,.12,.68,'SURVEY VEHICLE BAY',2.58);
+  wallPlaque('hub',3,0,0,'CROSSWELL',2.1);
+  wallPlaque('paint',5,0,1.1,'THERMAL CIRCUIT',2.5,'→');
+  wallPlaque('blind',1,0,.7,'SEALED / TURN BACK',2.65);
+  wallPlaque('drop',0,0,-1.02,'INTAKE SUMP',2.2,'↓');
+  wallPlaque('high',2,0,0,'UPPER / PRESSURE DECK',2.55);
+  wallPlaque('pressure',5,0,3.03,'PRESSURE VAULT',2.13);
+  wallPlaque('thermal',5,0,.7,'THERMAL VAULT',2.72);
+  wallPlaque('bend',5,0,1.03,'ANTENNA RISER',2.57,'↑');
+  wallPlaque('uplink',5,0,3.03,'SURFACE UPLINK',2.13);
+
+  // The light stacks mark the rooms from more than one angle. All raised
+  // details live within hull clearance or sit in non-colliding display space.
+  for (const [id, color, side] of [['hub',WHITE,-1],['drop',GOLD,1],['high',BLUE,1],['bend',MINT,-1],['blind',ROSE,1]]) {
+    const center = byId.get(id).center;
+    for (let column = 0; column < 3; column++) {
+      const at = add(center,[side*(3.6+column*.09),0,(column-1)*1.1]);
+      cube(at,[.07,2.6,.22],rubber);
+      cube(add(at,[-side*.079,0,0]),[.019,2.16,.055],color,1);
+    }
+  }
+  for (let x = -1; x <= 1; x++) {
+    cube([x*1.55,-3.83,2.25],[.58,.06,.9],rubber);
+    cube([x*1.55,-3.765,2.25],[.46,.012,.025],MINT,1);
+  }
+
+  function buffer() {
+    const handle = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,handle);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+    const count = data.length/12;
+    data = [];
+    return {handle,count};
+  }
+  function ring(center, basisU, basisV, radius, width, color, kind, segments=32, gap=1) {
+    const n = unit(cross(basisU,basisV));
+    function edge(angle, r) {
+      return add(center,add(scale(basisU,Math.cos(angle)*r),scale(basisV,Math.sin(angle)*r)));
+    }
+    for (let i=0;i<segments;i++) {
+      const a = i * 2*Math.PI/segments, b = (i+gap) * 2*Math.PI/segments;
+      const p = [edge(a,radius),edge(b,radius),edge(b,radius-width),edge(a,radius-width)];
+      tri([p[0],p[1],p[2]],n,color,kind,uvBlank);
+      tri([p[0],p[2],p[3]],n,color,kind,uvBlank);
+    }
+  }
+  const horizontal = [1,0,0], vertical = [0,1,0], north = [0,0,-1];
+  const panelGreen = [.13,.21,.22];
+  const hubFloor = add(byId.get('hub').center,[0,-3.95,0]);
+  ring(hubFloor,horizontal,north,2.96,.46,panelGreen,0);
+  ring(add(hubFloor,[0,.018,0]),horizontal,north,2.87,.041,WHITE,1,12,.77);
+  ring(add(hubFloor,[0,.013,0]),horizontal,north,2.56,.041,NEUTRAL,1,12,.83);
+
+  // The intake wall carries horizontal heat pipes. The vault uses one amber
+  // heat sink and the pressure chamber uses a blue calibration dial.
+  const sink = add(byId.get('furnace').center,[0,0,-3.88]);
+  for (let row=0;row<5;row++) {
+    const offset = (row-2)*.64;
+    cube(add(sink,[0,offset,0]),[3.12,.21,.1],panelGreen);
+    cube(add(sink,[0,offset+.07,.105]),[2.87,.025,.022],mix(GOLD,NEUTRAL,.15),1);
+    for (const x of [-2.46,2.46]) cube(add(sink,[x,offset,.13]),[.14,.27,.09],metal);
+  }
+  const dial = add(byId.get('pressure').center,[0,-.56,-3.87]);
+  ring(dial,horizontal,vertical,2.98,.43,mix(rubber,BLUE,.15),0);
+  ring(add(dial,[0,0,.025]),horizontal,vertical,2.83,.039,BLUE,1,24,.69);
+  ring(add(dial,[0,0,.020]),horizontal,vertical,2.4,.046,BLUE,1,4,.46);
+  for (const signX of [-1,1]) {
+    cube(add(dial,[signX*3.22,0,0]),[.14,2.14,.1],panelGreen);
+    cube(add(dial,[signX*3.22,0,.109]),[.029,1.8,.018],BLUE,1);
+  }
+  const uplinkFace = add(byId.get('uplink').center,[0,-.51,-3.86]);
+  for (const size of [1.31, 2.20, 3.03]) {
+    ring(uplinkFace,horizontal,vertical,size,.28,panelGreen,0);
+    ring(add(uplinkFace,[0,0,.019]),horizontal,vertical,size-.075,.042,MINT,1,24,.82);
+  }
+  for (const side of [-1,1]) {
+    cube(add(uplinkFace,[side*2.91,0,0]),[.1,2.73,.10],panelGreen);
+  }
+  const station = buffer();
+  function crystal(center, radius, color, shape) {
+    const height = shape === 'uplink' ? 1.58 : .84;
+    const points = Array.from({length:6},(_,i)=>add(center,[Math.cos(i*Math.PI/3)*radius,0,Math.sin(i*Math.PI/3)*radius]));
+    const top = add(center,[0,height,0]), base = add(center,[0,-height,0]);
+    if (shape === 'thermal') {
+      for (let i=0;i<6;i++) {
+        const angle = (i+.5)*Math.PI/3;
+        const normal = [Math.cos(angle),0,Math.sin(angle)];
+        const axis = cross(UP,normal);
+        const surface = add(center,scale(normal,radius*.866));
+        quad(surface,axis,UP,radius*.5,.53,normal,mix(color,metal,.41));
+        for (const y of [-.35,-.11,.13,.37]) {
+          quad(add(add(surface,scale(UP,y)),scale(normal,.013)),axis,UP,radius*.43,.036,normal,color,1);
+        }
+      }
+      ring(add(center,[0,.54,0]),horizontal,[0,0,1],radius,.31,color,1,6);
+      ring(add(center,[0,-.54,0]),horizontal,[0,0,1],radius,.31,color,1,6);
+    }
+    for (let i=0;i<6;i++) {
+      const a = points[i], b = points[(i+1)%6];
+      for (const end of (shape === 'thermal' ? [] : [top,base])) {
+        const normal = unit(cross(difference(b,a),difference(end,a)));
+        tri([a,b,end],normal,mix(color,WHITE,i%2 ? .22 : .05),i%2,uvBlank);
+      }
+      const angle = i*Math.PI/3;
+      const axis = [Math.sin(angle),0,-Math.cos(angle)];
+      const outward = [Math.cos(angle),0,Math.sin(angle)];
+      const offset = add(center,scale(outward,radius+ .43));
+      quad(offset,axis,UP,.35,.043,outward,color,1);
+      quad(add(offset,[0,.63,0]),axis,UP,.2,.059,outward,color,1);
+      quad(add(offset,[0,-.63,0]),axis,UP,.2,.059,outward,color,1);
+    }
+  }
+  const tokens = pickups.map(({id,position,color}) => {
+    crystal(position,id === 'uplink' ? 1.08 : .7,color,id);
+    return buffer();
+  });
+
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.uniform1i(loc.signs,0);
+  gl.enable(gl.DEPTH_TEST);
+  gl.clearColor(.037,.115,.128,1);
+
+  function draw(mesh, pivot = [0,0,0], angle = 0) {
+    gl.bindBuffer(gl.ARRAY_BUFFER,mesh.handle);
+    const stride = 48;
+    for (const [key, size, offset] of [['p',3,0],['n',3,12],['color',3,24],['uv',2,36],['material',1,44]]) {
+      gl.enableVertexAttribArray(attribute[key]);
+      gl.vertexAttribPointer(attribute[key],size,gl.FLOAT,false,stride,offset);
+    }
+    gl.uniform3fv(loc.pivot,pivot);
+    gl.uniform2f(loc.spin,Math.cos(angle),Math.sin(angle));
+    gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+  }
+  return (eye, view, time, captured, flash) => {
+    const pixelRatio = Math.min(devicePixelRatio, 1.6);
+    const resolution = Math.min(pixelRatio, 1920/innerWidth, 1200/innerHeight);
+    const w = Math.max(1, Math.round(innerWidth*resolution)), h = Math.max(1, Math.round(innerHeight*resolution));
+    if (w !== canvas.width || h !== canvas.height) {
+      canvas.width = w;
+      canvas.height = h;
+      gl.viewport(0,0,w,h);
+    }
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform3fv(loc.eye,eye);
+    gl.uniform3fv(loc.right,view.right);
+    gl.uniform3fv(loc.up,view.up);
+    gl.uniform3fv(loc.forward,view.forward);
+    const focal = 1.60;
+    gl.uniform2f(loc.lens,focal*h/w,focal);
+    gl.uniform1f(loc.time,time);
+    gl.uniform1f(loc.flash,flash);
+    draw(station);
+    for (let i=0;i<pickups.length;i++) {
+      const {id,position} = pickups[i];
+      if (!captured.has(id) && (id !== 'uplink' || captured.size === 2)) draw(tokens[i],position,time*.51);
+    }
+  };
+}
+
+const get = id => document.getElementById(id);
+function setText(id, text) {
+  const node = get(id);
+  if (node.textContent !== text) node.textContent = text;
+}
+const overlay = get('overlay');
+const hud = get('hud');
+const keys = new Set();
+const binds = new Set(['KeyW','KeyA','KeyS','KeyD','KeyC','Space','KeyQ','KeyE','ArrowUp','ArrowDown',
+  'ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Escape','KeyF','KeyR','KeyM','KeyH']);
+const deckNames = new Map([[-1,'Sump'],[0,'Service'],[1,'Riser'],[2,'Pressure']]);
+const initialView = () => facing([0,0,-1]);
+const attractPosition = [-1.28,.4,3.27];
+const attractView = facing(unit([-.24,-.04,-1]));
+
+let mode = 'briefing';
+let view = initialView(), position = START.slice(), velocity = [0,0,0];
+let activeBay = byId.get('dock'), checkpoint = activeBay, lastLevelNose = [0,0,-1];
+let visited = new Set(['dock']), captured = new Set();
+let timer = 0, recoveries = 0, impactAge = 0, clock = 0, hintUntil = 0, noticeUntil = 0, contactCount = 0;
+let mouse = true, muted = false, audio;
+let mapFloor = 0, lockPending = false, pointerX = 0, pointerY = 0;
+let frameTime;
+let render;
+
+function preferences(name, value) {
+  try {
+    if (value !== undefined) localStorage.setItem('brine-relay-' + name, value);
+    return localStorage.getItem('brine-relay-' + name);
+  } catch {
+    return null;
+  }
+}
+mouse = preferences('mouse') !== 'off';
+muted = preferences('muted') === 'yes';
+
+function timeLabel(seconds) {
+  const total = Math.floor(seconds);
+  return String(Math.floor(total/60)).padStart(2,'0') + ':' + String(total%60).padStart(2,'0');
+}
+function audioReady() {
+  if (muted) return;
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+  } catch {}
+}
+function tone(frequencies, volume=.075, type='sine', spacing=.12) {
+  if (muted || !audio || audio.state !== 'running') return;
+  const now = audio.currentTime;
+  frequencies.forEach((frequency,i) => {
+    const start = now + i*spacing;
+    const sound = audio.createOscillator(), gain = audio.createGain();
+    sound.type = type;
+    sound.frequency.setValueAtTime(frequency,start);
+    sound.frequency.exponentialRampToValueAtTime(frequency*.91,start+.23);
+    gain.gain.setValueAtTime(.0001,start);
+    gain.gain.exponentialRampToValueAtTime(volume,start+.022);
+    gain.gain.exponentialRampToValueAtTime(.0001,start+.29);
+    sound.connect(gain).connect(audio.destination);
+    sound.start(start);
+    sound.stop(start+.3);
+  });
+}
+function clearInput() {
+  keys.clear();
+  pointerX = pointerY = 0;
+}
+function releaseMouse() {
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+}
+function captureMouse() {
+  if (!mouse || document.pointerLockElement || !canvas.requestPointerLock) return;
+  lockPending = true;
+  try {
+    const result = canvas.requestPointerLock();
+    if (result && typeof result.catch === 'function') result.catch(() => {
+      lockPending = false;
+      if (mode === 'fly') notice('Mouse capture unavailable. Use the arrow keys to look.');
+    });
+  } catch {
+    lockPending = false;
+    notice('Mouse capture unavailable. Use the arrow keys to look.');
+  }
+}
+function updateMouseButton(id) {
+  const button = get(id);
+  button.textContent = mouse ? 'Mouse look on' : 'Mouse look off';
+  button.setAttribute('aria-pressed', String(mouse));
+}
+function toggleMouse(id) {
+  mouse = !mouse;
+  preferences('mouse',mouse ? 'on' : 'off');
+  updateMouseButton(id);
+}
+function freshRun() {
+  timer = recoveries = impactAge = hintUntil = noticeUntil = contactCount = 0;
+  view = initialView();
+  lastLevelNose = view.forward;
+  position = START.slice();
+  velocity = [0,0,0];
+  checkpoint = activeBay = byId.get('dock');
+  visited = new Set(['dock']);
+  captured = new Set();
+  get('toast').hidden = get('pulse').hidden = true;
+  document.body.classList.remove('hit');
+  setMode('fly');
+  tone([196,293],.055);
+}
+function setMode(next, capture = true) {
+  mode = next;
+  clearInput();
+  if (next === 'fly') {
+    overlay.hidden = true;
+    hud.hidden = false;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    audioReady();
+    if (capture) captureMouse();
+    updateHud();
+    return;
+  }
+  releaseMouse();
+  overlay.hidden = false;
+  hud.hidden = true;
+  overlay.classList.toggle('centered',next !== 'briefing');
+  const name = {briefing:'briefing', pause:'pausePanel', chart:'chartPanel', finish:'finishPanel'}[next];
+  overlay.replaceChildren(get(name).content.cloneNode(true));
+  overlay.querySelector('.controls-slot')?.append(get('controls').content.cloneNode(true));
+  if (next === 'briefing') {
+    overlay.querySelector('[data-build]').textContent = 'v' + BUILD;
+    updateMouseButton('mouseMode');
+    get('mouseMode').onclick = () => toggleMouse('mouseMode');
+    get('start').onclick = freshRun;
+    return;
+  }
+  if (next === 'pause') {
+    updateMouseButton('optionsMouse');
+    get('optionsMouse').onclick = () => toggleMouse('optionsMouse');
+    get('resume').onclick = () => setMode('fly');
+    get('restart').onclick = freshRun;
+    const sound = get('audioToggle');
+    const update = () => { sound.textContent = muted ? 'Sound off' : 'Sound on'; sound.setAttribute('aria-pressed', String(!muted)); };
+    sound.onclick = () => {
+      muted = !muted;
+      preferences('muted',muted ? 'yes' : 'no');
+      if (!muted) { audioReady(); tone([300]); }
+      else if (audio?.state === 'running') audio.suspend().catch(() => {});
+      update();
+    };
+    update();
+    get('resume').focus({ preventScroll:true });
+  }
+  if (next === 'chart') {
+    mapFloor = activeBay.cell[1];
+    drawChart();
+    get('closeChart').onclick = () => setMode('fly');
+    get('closeChart').focus({ preventScroll:true });
+  }
+  if (next === 'finish') {
+    get('stats').innerHTML = '<div><b>' + timeLabel(timer) + '</b>FLIGHT TIME</div>'
+      + '<div><b>' + visited.size + '/' + bays.length + '</b>BAYS VISITED</div>'
+      + '<div><b>' + recoveries + '</b>RECOVERIES</div>';
+    const previous = Number(preferences('best') || 0);
+    if (!previous || timer < previous) preferences('best',timer.toFixed(3));
+    else {
+      const best = document.createElement('p');
+      best.className = 'map-caption';
+      best.textContent = 'Best time on this browser · ' + timeLabel(previous);
+      get('stats').after(best);
+    }
+    get('replay').onclick = freshRun;
+    get('replay').focus({ preventScroll:true });
+  }
+}
+function notice(text, seconds=2.5) {
+  const toast = get('toast');
+  toast.textContent = text;
+  toast.hidden = false;
+  noticeUntil = clock + seconds;
+}
+function levelView() {
+  view = facing(lastLevelNose);
+  velocity = [0,0,0];
+  notice('Leveled · facing ' + fullDirection(view.forward));
+  tone([266],.04);
+}
+function recover() {
+  position = checkpoint.id === 'dock' ? START.slice() : checkpoint.center.slice();
+  velocity = [0,0,0];
+  view = facing(lastLevelNose);
+  activeBay = checkpoint;
+  recoveries++;
+  hintUntil = 0;
+  impactAge = 0;
+  notice('Recovered in ' + activeBay.name + '. Recordings retained.');
+  tone([174,261],.06);
+}
+function sonar() {
+  hintUntil = clock + 7;
+  tone([458,350],.058,'sine',.19);
+  updateSonar();
+}
+function updateSonar() {
+  const pulse = get('pulse');
+  pulse.hidden = clock >= hintUntil;
+  if (pulse.hidden) return;
+  const needed = captured.size === 2 ? ['uplink'] : ['thermal','pressure'].filter(id => !captured.has(id));
+  const {target, step} = nextBay(activeBay,needed);
+  const delta = difference((step || target).center, position);
+  const direction = step ? fullDirection(difference(step.center,activeBay.center)) : 'center of bay';
+  const label = pickups.find(item => item.id === target.id).label;
+  const local = [dot(delta,view.right),dot(delta,view.up),dot(delta,view.forward)];
+  const marker = local[2] < -Math.max(Math.abs(local[0]),Math.abs(local[1])) ? '↶'
+    : Math.abs(local[0]) > Math.max(1, Math.abs(local[1])*1.15, local[2]*.4) ? (local[0] > 0 ? '→' : '←')
+    : Math.abs(local[1]) > Math.max(1,local[2]*.4) ? (local[1] > 0 ? '↑' : '↓') : '▲';
+  setText('pulse',marker + '  ' + label + ' · ' + direction);
+}
+function updateHud() {
+  let objective = captured.size === 2 ? 'Reach the uplink' : 'Recover both recordings';
+  if (activeBay.id === 'dock' && captured.size === 0) objective = 'Fly forward into Crosswell';
+  if (activeBay.id === 'hub') {
+    if (captured.size === 0) objective = 'Thermal east · Pressure above';
+    else if (!captured.has('pressure')) objective = 'Pressure above Crosswell';
+    else if (!captured.has('thermal')) objective = 'Thermal vault via the east passage';
+  }
+  if (activeBay.id === 'blind') objective = 'Sealed lock · return to Crosswell';
+  setText('objective',objective);
+  for (const id of ['thermal','pressure']) {
+    const key = get(id);
+    const owned = captured.has(id);
+    key.classList.toggle('collected',owned);
+    const label = id + (owned ? ' recording recovered' : ' recording missing');
+    if (key.getAttribute('aria-label') !== label) key.setAttribute('aria-label',label);
+  }
+  setText('room',activeBay.name);
+  setText('speed',length(velocity).toFixed(1) + ' m/s');
+  setText('deck',deckNames.get(activeBay.cell[1]).toUpperCase() + ' DECK');
+  setText('elapsed',timeLabel(timer));
+  const pitch = Math.round(Math.asin(clamp(view.forward[1],-1,1)) * 180 / Math.PI);
+  const reference = facing(view.forward).up;
+  const bank = Math.round(Math.atan2(dot(cross(reference,view.up),view.forward),dot(reference,view.up)) * 180 / Math.PI);
+  setText('bearing',heading(view.forward) + '  /  PITCH ' + pitch + '°  /  BANK ' + bank + '°');
+  updateSonar();
+}
+function drawChart() {
+  const tabs = get('floorTabs');
+  if (!tabs.children.length) for (const [floor, name] of deckNames) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    button.dataset.floor = floor;
+    button.onclick = () => { mapFloor = floor; drawChart(); };
+    tabs.append(button);
+  }
+  for (const button of tabs.children) button.setAttribute('aria-pressed',String(+button.dataset.floor === mapFloor));
+  const chart = get('map'), ctx = chart.getContext('2d');
+  ctx.clearRect(0,0,chart.width,chart.height);
+  const label = ({cell}) => [285+cell[0]*73, 236+cell[2]*45];
+  ctx.font = '11px Consolas, monospace';
+  ctx.fillStyle = '#acccce';
+  ctx.fillText('↑ N',22,30);
+  ctx.fillText('E →',22,46);
+  const seen = new Set(visited);
+  for (const bay of bays) if (visited.has(bay.id)) for (const adjacent of bay.exits.values()) seen.add(adjacent.id);
+  for (const bay of bays) {
+    if (bay.cell[1] !== mapFloor || !seen.has(bay.id)) continue;
+    const [x,y] = label(bay);
+    if (visited.has(bay.id)) for (const adjacent of bay.exits.values()) {
+      if (adjacent.cell[1] !== mapFloor) continue;
+      const [ax,ay] = label(adjacent);
+      ctx.strokeStyle = '#557e81';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(ax,ay); ctx.stroke();
+    }
+  }
+  for (const bay of bays) {
+    if (bay.cell[1] !== mapFloor || !seen.has(bay.id)) continue;
+    const known = visited.has(bay.id), current = bay === activeBay;
+    const [x,y] = label(bay);
+    const color = 'rgb(' + bay.color.map(value => Math.round(255*value)).join(',') + ')';
+    ctx.setLineDash(known ? [] : [3,3]);
+    ctx.lineWidth = current ? 2 : 1;
+    ctx.strokeStyle = current ? '#c4ffe8' : color;
+    ctx.fillStyle = current ? '#2e635d' : '#143037';
+    ctx.fillRect(x-14,y-11,28,22);
+    ctx.strokeRect(x-14,y-11,28,22);
+    ctx.setLineDash([]);
+    ctx.fillStyle = color;
+    const vertical = (bay.exits.has(2) ? '↑' : '') + (bay.exits.has(3) ? '↓' : '');
+    ctx.fillText(vertical,x-8,y+4);
+    const showName = current || ['thermal','pressure','uplink','hub','blind','dock'].includes(bay.id);
+    if (showName && known) {
+      ctx.textAlign = 'center';
+      ctx.fillText(bay.name,x,y+24);
+      ctx.textAlign = 'start';
+    }
+  }
+  get('mapCaption').textContent = 'You are in ' + activeBay.name + ' (' + deckNames.get(activeBay.cell[1]) + '). Solid bays visited · dashed bays connected · ↑↓ shafts.';
+}
+function updateFlight(dt) {
+  timer += dt;
+  const axis = (positive,negative) => Number(keys.has(positive))-Number(keys.has(negative));
+  const turning = 1.73;
+  const yaw = -axis('ArrowRight','ArrowLeft')*turning*dt - clamp(pointerX,-180,180)*.00245;
+  const pitch = axis('ArrowUp','ArrowDown')*turning*dt - clamp(pointerY,-180,180)*.00245;
+  const roll = axis('KeyQ','KeyE')*1.83*dt;
+  if (yaw || pitch || roll) view = changeView(view,yaw,pitch,roll);
+  pointerX = pointerY = 0;
+  if (Math.abs(view.forward[1]) < .965) lastLevelNose = unit([view.forward[0],0,view.forward[2]]);
+  const vector = add(add(scale(view.forward,axis('KeyW','KeyS')),scale(view.right,axis('KeyD','KeyA'))),scale(view.up,axis('Space','KeyC')));
+  const braking = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const throttle = unit(vector);
+  const desired = scale(throttle,braking ? 1.75 : 7.2);
+  const damping = braking ? 16 : (length(vector) ? 6.7 : 8.8);
+  velocity = mix(velocity,desired,1-Math.exp(-damping*dt));
+  const result = sweep(position,velocity,dt);
+  position = result.position;
+  velocity = result.velocity;
+  if (result.impact > 1.55 && impactAge < .045) {
+    impactAge = .24;
+    contactCount++;
+    tone([80], Math.min(result.impact*.013,.075), 'triangle');
+  }
+  const bay = bayAt(position);
+  if (bay && bay !== activeBay) {
+    activeBay = checkpoint = bay;
+    visited.add(bay.id);
+    if (bay.id === 'hub' && visited.size === 2) notice('Crosswell · Space rises, C dives.',3.3);
+    if (bay.id === 'blind') notice('Sealed passage · turn or reverse back to Crosswell.',4);
+    if (bay.id === 'uplink' && captured.size < 2) notice('The uplink needs both recordings.',4);
+  }
+  for (const item of pickups) {
+    if (captured.has(item.id) || activeBay.id !== item.id || length(difference(item.position,position)) > 1.68) continue;
+    if (item.id === 'uplink') {
+      if (captured.size === 2) {
+        tone([261,392,523,659],.09,'sine',.14);
+        setMode('finish');
+      }
+      continue;
+    }
+    captured.add(item.id);
+    hintUntil = 0;
+    notice(item.label + ' recovered' + (captured.size === 2 ? ' · fly to the uplink.' : '.'),3.5);
+    tone(item.id === 'thermal' ? [220,330,440] : [293,440,587],.068);
+  }
+}
+
+get('pause').onclick = () => setMode('pause');
+get('chart').onclick = () => setMode('chart');
+get('ping').onclick = sonar;
+get('level').onclick = levelView;
+canvas.addEventListener('click',() => { if (mode === 'fly') captureMouse(); });
+document.addEventListener('pointerlockchange',() => {
+  const capturedMouse = document.pointerLockElement === canvas;
+  lockPending = false;
+  if (capturedMouse && mode !== 'fly') releaseMouse();
+  else if (!capturedMouse && mode === 'fly') setMode('pause');
+});
+document.addEventListener('pointerlockerror',() => {
+  if (lockPending && mode === 'fly') notice('Mouse capture unavailable. Use the arrow keys to look.');
+  lockPending = false;
+});
+document.addEventListener('mousemove',event => {
+  if (mode !== 'fly' || document.pointerLockElement !== canvas) return;
+  pointerX += event.movementX;
+  pointerY += event.movementY;
+});
+window.addEventListener('keydown',event => {
+  if (event.ctrlKey || event.altKey || event.metaKey) return;
+  const { code } = event;
+  if (mode === 'chart' && (code === 'Escape' || code === 'KeyM') && !event.repeat) {
+    event.preventDefault();
+    setMode('fly');
+    return;
+  }
+  if (mode !== 'fly' || !binds.has(code)) return;
+  event.preventDefault();
+  keys.add(code);
+  if (event.repeat) return;
+  if (code === 'Escape') setMode('pause');
+  if (code === 'KeyM') setMode('chart');
+  if (code === 'KeyH') sonar();
+  if (code === 'KeyF') levelView();
+  if (code === 'KeyR') recover();
+});
+window.addEventListener('keyup',event => keys.delete(event.code));
+function onFocusLost() {
+  clearInput();
+  if (mode === 'fly') setMode('pause');
+}
+window.addEventListener('blur',onFocusLost);
+document.addEventListener('visibilitychange',() => { if (document.hidden) onFocusLost(); });
+canvas.addEventListener('webglcontextlost',event => {
+  event.preventDefault();
+  onFocusLost();
+});
+canvas.addEventListener('webglcontextrestored',() => { render = buildRenderer(); });
+
+function tick(timestamp) {
+  const dt = frameTime === undefined ? 0 : clamp((timestamp-frameTime)/1000,0,.055);
+  frameTime = timestamp;
+  clock += dt;
+  if (mode === 'fly') {
+    updateFlight(dt);
+    impactAge = Math.max(0,impactAge-dt);
+    document.body.classList.toggle('hit',impactAge > 0);
+    if (clock > noticeUntil) get('toast').hidden = true;
+    updateHud();
+  }
+  const briefing = mode === 'briefing';
+  render(briefing ? attractPosition : position,briefing ? attractView : view,clock,captured,impactAge*.9);
+  requestAnimationFrame(tick);
+}
+
+try {
+  render = buildRenderer();
+  setMode('briefing');
+  requestAnimationFrame(tick);
+} catch (error) {
+  console.error(error);
+  const message = document.createElement('div');
+  message.className = 'panel compact';
+  const heading = document.createElement('h2');
+  heading.id = 'heading';
+  heading.textContent = 'Flight display unavailable';
+  const description = document.createElement('p');
+  description.className = 'lede';
+  description.textContent = 'Open Brine Relay in a desktop browser with WebGL and graphics acceleration enabled.';
+  message.append(heading,description);
+  overlay.replaceChildren(message);
+}
+
+</script>
+</body>
+</html>
