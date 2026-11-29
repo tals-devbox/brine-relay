@@ -99,6 +99,8 @@ kbd {
 .sample { opacity: .86; }
 .sample i { display: inline-block; width: 7px; height: 7px; border: 1px solid currentColor; transform: rotate(45deg); margin-right: 5px; }
 .sample.collected i { background: currentColor; box-shadow: 0 0 7px currentColor; }
+.hull-meter { display: flex; align-items: center; gap: 8px; margin-top: 7px; color: #c1dbd7; font: 600 .68rem Consolas, monospace; }
+.hull-meter meter { width: 72px; height: 9px; accent-color: var(--mint); }
 .readout { text-align: right; min-width: 106px; }
 .readout .eyebrow { justify-content: end; }
 #elapsed { font: 650 1.32rem Consolas, monospace; letter-spacing: .04em; margin-block: 3px; }
@@ -113,6 +115,15 @@ kbd {
 .reticle span:first-child { left: 0; border-right: 0; }
 .reticle span:nth-child(2) { right: 0; border-left: 0; }
 .reticle b { width: 3px; height: 3px; background: #f0ffef; border-radius: 50%; }
+.reticle.locked span { border-color: #ffbb99; }
+.reticle.locked b { background: #ff9c7d; }
+.reticle.confirmed { transform: translate(-50%,-50%) scale(1.2); }
+.reticle.confirmed span { border-color: #fff; }
+.combat-status {
+  position: absolute; top: calc(50% + 25px); left: 50%; transform: translateX(-50%);
+  color: #ffd2bb; text-align: center; font: 650 .67rem Consolas, monospace; letter-spacing: .11em;
+  white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 7px #000;
+}
 .bearing { position: absolute; left: 50%; bottom: 8.5%; transform: translateX(-50%); text-align: center; font: 600 .72rem Consolas, monospace; letter-spacing: .12em; color: #c0f0e7; }
 .pulse, .toast { position: absolute; left: 50%; max-width: 82%; transform: translateX(-50%); padding: 7px 12px; border: 1px solid #5b868a; background: #082028eb; text-align: center; border-radius: 3px; color: #d1fff0; font-size: .86rem; }
 .pulse { top: 62%; }
@@ -123,6 +134,7 @@ kbd {
 #map { display: block; width: 100%; border: 1px solid #29464d; background: #08171b; }
 .map-caption { margin: 10px 0 17px; line-height: 1.5; letter-spacing: .02em; color: #b9d0d0; }
 body.hit .glass { box-shadow: inset 0 0 7vmin #ee925898, inset 0 0 20vmin #020a0c90; }
+body.damaged .glass { box-shadow: inset 0 0 10vmin #ef614bb0, inset 0 0 20vmin #020a0c90; }
 @media (max-height: 730px) {
   .splash h1 { font-size: clamp(3rem, 11vh, 6rem); }
   .splash .controls-slot { margin-top: 15px; }
@@ -151,6 +163,7 @@ body.hit .glass { box-shadow: inset 0 0 7vmin #ee925898, inset 0 0 20vmin #020a0
         <span id="thermal" class="sample thermal"><i></i>Thermal</span>
         <span id="pressure" class="sample pressure"><i></i>Pressure</span>
       </div>
+      <div class="hull-meter"><span id="hullLabel">Hull 100%</span><meter id="hull" min="0" max="100" low="35" optimum="100" value="100" aria-label="Drone hull"></meter></div>
     </div>
     <div class="instrument readout">
       <div id="deck" class="eyebrow"></div>
@@ -158,7 +171,8 @@ body.hit .glass { box-shadow: inset 0 0 7vmin #ee925898, inset 0 0 20vmin #020a0
       <button id="pause" type="button" title="Pause (Escape)"><kbd>Esc</kbd> Pause</button>
     </div>
   </header>
-  <div class="reticle" aria-hidden="true"><span></span><span></span><b></b></div>
+  <div class="reticle" id="reticle" aria-hidden="true"><span></span><span></span><b></b></div>
+  <div class="combat-status" id="combatStatus" aria-live="off"></div>
   <div class="bearing" id="bearing" aria-label="Orientation"></div>
   <div class="pulse" id="pulse" hidden></div>
   <div class="toast" id="toast" role="status" hidden></div>
@@ -180,10 +194,11 @@ body.hit .glass { box-shadow: inset 0 0 7vmin #ee925898, inset 0 0 20vmin #020a0
   <div class="panel splash">
     <div class="eyebrow"><b class="status-dot"></b> HADAL FIELD STATION</div>
     <h1 id="heading">Brine<br>Relay<span>.</span></h1>
-    <p class="lede">The station is flooded. Pilot a survey drone through its service bays, recover the <em class="thermal">thermal</em> and <em class="pressure">pressure</em> recordings, then reach the uplink.</p>
+    <p class="lede">Two recordings survived the flood. Fly through the station, disable its security drones, and carry the <em class="thermal">thermal</em> and <em class="pressure">pressure</em> recordings to the uplink.</p>
     <div class="actions">
       <button class="primary" id="start" type="button">Launch drone <span aria-hidden="true">→</span></button>
       <button class="secondary" id="mouseMode" type="button" aria-pressed="true">Mouse look on</button>
+      <button class="secondary" id="startAuto" type="button" aria-pressed="false" title="Automatically fire at a visible guard near the crosshair">Auto-fire off</button>
     </div>
     <div class="controls-slot"></div>
     <div class="splash-footer"><span>Desktop · keyboard + mouse</span><span data-build></span></div>
@@ -194,15 +209,24 @@ body.hit .glass { box-shadow: inset 0 0 7vmin #ee925898, inset 0 0 20vmin #020a0
     <div><kbd>W A S D</kbd> Thrust / strafe</div><div><kbd>Space</kbd> / <kbd>C</kbd> Rise / dive</div>
     <div><kbd>Mouse</kbd> / <kbd>↑ ↓ ← →</kbd> Look</div><div><kbd>Q</kbd> / <kbd>E</kbd> Roll</div>
     <div><kbd>Shift</kbd> Brake</div><div><kbd>F</kbd> Level · <kbd>R</kbd> Recover</div>
+    <div><kbd>Left click</kbd> / <kbd>J</kbd> Fire</div><div>Auto-fire helps on a touchpad</div>
   </div>
 </template>
 <template id="pausePanel">
   <div class="panel compact">
     <div class="eyebrow">HADAL FIELD STATION</div>
     <h2 id="heading">Flight paused</h2>
-    <div class="actions"><button class="primary" id="resume" type="button">Resume flight</button><button class="secondary" id="optionsMouse" type="button"></button></div>
+    <div class="actions"><button class="primary" id="resume" type="button">Resume flight</button><button class="secondary" id="optionsMouse" type="button"></button><button class="secondary" id="optionsAuto" type="button"></button></div>
     <div class="controls-slot"></div>
     <div class="secondary-actions"><button id="audioToggle" type="button"></button><button id="restart" type="button">Restart survey</button></div>
+  </div>
+</template>
+<template id="disabledPanel">
+  <div class="panel compact">
+    <div class="eyebrow">HADAL FIELD STATION</div>
+    <h2 id="heading">Drone disabled</h2>
+    <p class="lede">Recover in the last clear bay. Recovered recordings and disabled guards carry over.</p>
+    <div class="actions"><button class="primary" id="retry" type="button">Recover at checkpoint</button><button class="secondary" id="restartDisabled" type="button">Restart survey</button></div>
   </div>
 </template>
 <template id="chartPanel">
@@ -227,7 +251,7 @@ body.hit .glass { box-shadow: inset 0 0 7vmin #ee925898, inset 0 0 20vmin #020a0
 <script>
 'use strict';
 
-const BUILD = '1.0.0';
+const BUILD = '1.1.0';
 const SIZE = 8;
 const HALF = SIZE / 2;
 const RADIUS = .52;
@@ -389,6 +413,217 @@ function fullDirection(vector) {
   return labels[short];
 }
 
+const CRUISE_SPEED = 10.8;
+const CRAWL_SPEED = 2.05;
+const THRUST_RATE = 9;
+const RELEASE_RATE = 20;
+const BRAKE_RATE = 31;
+const REVERSE_RATE = 15;
+
+// Two cascaded, critically damped responses. Integrating travel over the
+// interval also keeps short taps and stopping distance stable across refresh rates.
+function flightStep(filtered, velocity, target, rate, dt) {
+  const t = rate * dt;
+  const decay = Math.exp(-t);
+  const area = -Math.expm1(-t);
+  const secondArea = area - t * decay;
+  const next = [], speed = [], travel = [];
+  for (let axis = 0; axis < 3; axis++) {
+    const command = target[axis];
+    const carried = command === 0
+      ? clamp(filtered[axis],Math.min(0,velocity[axis]),Math.max(0,velocity[axis]))
+      : filtered[axis];
+    const residual = carried - command;
+    const previous = velocity[axis] - command;
+    next[axis] = command + residual * decay;
+    speed[axis] = command + (previous + residual * t) * decay;
+    travel[axis] = command * dt + (previous * area + residual * secondArea) / rate;
+    if (command === 0 && Math.abs(next[axis]) < .025 && Math.abs(speed[axis]) < .025) {
+      next[axis] = speed[axis] = 0;
+    }
+  }
+  return { filtered:next, velocity:speed, travel };
+}
+function turnStep(rate, target, seconds) {
+  const area = -Math.expm1(-23 * seconds);
+  return {
+    rate: rate + (target-rate) * area,
+    angle: target*seconds + (rate-target)*area/23
+  };
+}
+
+const GUARD_RADIUS = .80;
+const SHOT_RANGE = 27;
+const ASSIST_RANGE = 17;
+const ASSIST_ANGLE = Math.cos(7 * Math.PI/180);
+const MAX_HULL = 100;
+const GUARD_DAMAGE = 29;
+const GUARD_SPECS = [
+  { id:'thermal', offset:[-1.70,.16,0], phase:.25, durability:2 },
+  { id:'pressure', offset:[0,.16,-1.62], phase:2.1, durability:2 },
+  { id:'uplink', offset:[0,.12,-1.71], phase:4.2, durability:3 }
+];
+
+function newCombat() {
+  return {
+    hull:MAX_HULL, bolts:[], laser:null, target:null, firedAt:-1,
+    hitAt:-1, hurtAt:-1, safeUntil:.8, shots:0, hits:0,
+    guards:GUARD_SPECS.map(spec => {
+      const bay = byId.get(spec.id);
+      const home = add(bay.center,spec.offset);
+      return { ...spec, bay, home, position:home, health:spec.durability,
+        phaseEnds:0, ready:0, aim:null, damageAt:-1 };
+    })
+  };
+}
+function defending(battle, id) {
+  return battle.guards.find(guard => guard.id === id && guard.health > 0);
+}
+function resetThreats(battle, now) {
+  battle.hull = MAX_HULL;
+  battle.bolts.length = 0;
+  battle.laser = battle.target = null;
+  battle.firedAt = battle.hitAt = battle.hurtAt = -1;
+  battle.safeUntil = now + 1.15;
+  for (const guard of battle.guards) if (guard.health > 0) {
+    guard.health = guard.durability;
+    guard.position = guard.home;
+    guard.phaseEnds = 0;
+    guard.ready = now + .55;
+    guard.aim = null;
+    guard.damageAt = -1;
+  }
+}
+
+// Walk the same portal graph as the hull. The first solid face or aperture
+// edge terminates a pulse. All comparisons are in fixed station coordinates.
+function clearFraction(from, to) {
+  const delta = difference(to, from);
+  let bay = bayAt(from);
+  if (!bay) return 0;
+  for (let step=0;step<=bays.length;step++) {
+    let fraction = 1, axis = -1;
+    for (let i=0;i<3;i++) {
+      if (!delta[i]) continue;
+      const wall = bay.center[i] + Math.sign(delta[i])*HALF;
+      const time = (wall-from[i])/delta[i];
+      if (time < fraction) { fraction = time; axis = i; }
+    }
+    if (axis < 0) return 1;
+    const exit = axis*2 + Number(delta[axis]<0);
+    const neighbor = bay.exits.get(exit);
+    if (!neighbor) return Math.max(0,fraction);
+    for (let tangent=0;tangent<3;tangent++) {
+      if (tangent !== axis && Math.abs(from[tangent]+delta[tangent]*fraction-bay.center[tangent]) >= OPEN) return Math.max(0,fraction);
+    }
+    bay = neighbor;
+  }
+  return 0;
+}
+function lineOpen(from, to) {
+  return clearFraction(from,to) > .99998;
+}
+function raySphere(origin, direction, center, radius) {
+  const offset = difference(center,origin);
+  const projected = dot(offset,direction);
+  const square = radius*radius - dot(offset,offset) + projected*projected;
+  if (square < 0 || projected + Math.sqrt(square) < 0) return Infinity;
+  return Math.max(0,projected-Math.sqrt(square));
+}
+function acquire(battle, eye, forward, assist) {
+  let best = null, bestDistance = Infinity;
+  for (const guard of battle.guards) {
+    if (guard.health <= 0) continue;
+    const offset = difference(guard.position,eye);
+    const depth = dot(offset,forward), range = length(offset);
+    if (depth <= 0 || range > (assist ? ASSIST_RANGE : SHOT_RANGE)) continue;
+    if (assist && depth / range < ASSIST_ANGLE) continue;
+    const hit = assist ? range : raySphere(eye,forward,guard.position,GUARD_RADIUS);
+    if (hit >= bestDistance || !lineOpen(eye,guard.position)) continue;
+    if (!assist && !lineOpen(eye,add(eye,scale(forward,hit)))) continue;
+    best = guard;
+    bestDistance = hit;
+  }
+  return best;
+}
+function firePulse(battle, eye, view, now, target, assisted) {
+  const from = add(eye,add(scale(view.forward,.75),add(scale(view.right,.27),scale(view.up,-.32))));
+  const end = target && assisted ? target.position : add(eye,scale(view.forward,SHOT_RANGE));
+  const distance = target && !assisted ? raySphere(eye,view.forward,target.position,GUARD_RADIUS) / SHOT_RANGE : clearFraction(eye,end);
+  const to = mix(eye,end,Math.max(.02,distance));
+  battle.laser = { from,to,until:now+.087 };
+  battle.firedAt = now;
+  battle.shots++;
+  tone([183,127],.052,'triangle',.035);
+  if (!target) return;
+  battle.hitAt = now;
+  battle.hits++;
+  target.health--;
+  target.damageAt = now;
+  if (target.health === 0) {
+    target.aim = null;
+    tone([98,72,146],.076,'triangle',.075);
+    notice('Guard disabled. ' + (target.id === 'uplink' ? 'Uplink clear.' : 'Recording released.'),2.2);
+  } else {
+    tone([440],.056,'sine');
+  }
+}
+function updateCombat(battle, eye, pose, bay, now, dt, manual, assist) {
+  for (const guard of battle.guards) {
+    if (!guard.health) continue;
+    const sway = Math.sin(now*1.18+guard.phase);
+    const lateral = guard.id === 'thermal' ? [0,0,.55*sway] : [.64*sway,0,0];
+    guard.position = add(add(guard.home,lateral),[0,.235*Math.sin(now*1.8+guard.phase),0]);
+  }
+  const direct = acquire(battle,eye,pose.forward,false);
+  battle.target = assist ? acquire(battle,eye,pose.forward,true) : direct;
+  if (now-battle.firedAt > .23) {
+    if (manual) firePulse(battle,eye,pose,now,direct,false);
+    else if (assist && battle.target) firePulse(battle,eye,pose,now,battle.target,true);
+  }
+  if (battle.laser?.until < now) battle.laser = null;
+  for (const guard of battle.guards) {
+    if (!guard.health) continue;
+    const range = length(difference(eye,guard.position));
+    if (guard.aim) {
+      if (now >= guard.phaseEnds) {
+        const heading = unit(difference(guard.aim,guard.position));
+        if (lineOpen(guard.position,guard.aim)) {
+          const start = add(guard.position,scale(heading,.68));
+          battle.bolts.push({ point:start, heading, life:2.0 });
+          tone([225,142],.041,'triangle',.06);
+        }
+        guard.aim = null;
+        guard.ready = now+1.37;
+      }
+    } else if (guard.bay === bay && range < 10 && now >= guard.ready && now > battle.safeUntil && lineOpen(guard.position,eye)) {
+      guard.aim = eye.slice();
+      guard.phaseEnds = now+.85;
+      tone([425],.035,'sine');
+    }
+  }
+  let damaged = false;
+  battle.bolts = battle.bolts.filter(bolt => {
+    const destination = add(bolt.point,scale(bolt.heading,9.5*dt));
+    const path = clearFraction(bolt.point,destination);
+    const hit = raySphere(bolt.point,bolt.heading,eye,RADIUS+.19);
+    if (hit <= path*9.5*dt) {
+      if (now > battle.safeUntil && battle.hull > 0) {
+        battle.hull = Math.max(0,battle.hull-GUARD_DAMAGE);
+        battle.hurtAt = now;
+        battle.safeUntil = now+.31;
+        damaged = true;
+        tone([112,78],.085,'triangle',.055);
+      }
+      return false;
+    }
+    bolt.point = destination;
+    bolt.life -= dt;
+    return path >= .99998 && bolt.life > 0;
+  });
+  return damaged;
+}
+
 const canvas = document.querySelector('#flight');
 const gl = canvas.getContext('webgl', { alpha: false, antialias: true, powerPreference: 'high-performance' });
 
@@ -398,14 +633,14 @@ function buildRenderer() {
     attribute vec3 p, n, color;
     attribute vec2 uv;
     attribute float material;
-    uniform vec3 eye, right, up, forward, pivot;
+    uniform vec3 eye, right, up, forward, pivot, translation;
     uniform vec2 lens, spin;
     varying vec3 world, normal, tint;
     varying vec2 tex;
     varying float kind, depth;
     vec3 turn(vec3 v) { return vec3(v.x*spin.x + v.z*spin.y, v.y, v.z*spin.x - v.x*spin.y); }
     void main() {
-      world = pivot + turn(p - pivot);
+      world = pivot + turn(p - pivot) + translation;
       normal = turn(n);
       vec3 q = world - eye;
       depth = dot(q, forward);
@@ -416,7 +651,7 @@ function buildRenderer() {
     }`;
   const fragment = `
     precision highp float;
-    uniform vec3 eye, forward;
+    uniform vec3 eye, forward, accent;
     uniform sampler2D signs;
     uniform float time, flash;
     varying vec3 world, normal, tint;
@@ -452,7 +687,7 @@ function buildRenderer() {
       }
       float haze = 1.0-exp(-range*.028);
       col = mix(col,fog,haze*.81);
-      gl_FragColor = vec4(col,1.0);
+      gl_FragColor = vec4(col + accent,1.0);
     }`;
 
   function compile(type, source) {
@@ -468,7 +703,7 @@ function buildRenderer() {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const loc = Object.fromEntries(['eye','right','up','forward','pivot','lens','spin','signs','time','flash']
+  const loc = Object.fromEntries(['eye','right','up','forward','pivot','translation','accent','lens','spin','signs','time','flash']
     .map(key => [key, gl.getUniformLocation(program,key)]));
   const attribute = Object.fromEntries(['p','n','color','uv','material'].map(key => [key, gl.getAttribLocation(program,key)]));
 
@@ -714,6 +949,43 @@ function buildRenderer() {
     return buffer();
   });
 
+  const iron = [.39,.45,.47];
+  const charcoal = [.15,.21,.23];
+  const alarm = [1,.36,.19];
+  const filament = [1,.70,.42];
+  const zero = [0,0,0];
+  function housing(center, radii, profile, metal, segments=10) {
+    const outline = (i,ringIndex) => {
+      const theta = i*2*Math.PI/segments;
+      const [shape,z] = profile[ringIndex];
+      return add(center,[Math.cos(theta)*radii[0]*shape,Math.sin(theta)*radii[1]*shape,z]);
+    };
+    for (let ringIndex=0;ringIndex<profile.length-1;ringIndex++) {
+      for (let i=0;i<segments;i++) {
+        const a = outline(i,ringIndex), b = outline(i+1,ringIndex);
+        const c = outline(i+1,ringIndex+1), d = outline(i,ringIndex+1);
+        const normal = unit(cross(difference(d,a),difference(b,a)));
+        tri([a,b,c],normal,metal,0,uvBlank);
+        tri([a,c,d],normal,metal,0,uvBlank);
+      }
+    }
+  }
+  housing(zero,[.68,.49],[[0,-.64],[.78,-.57],[1,-.22],[1,.29],[.67,.55],[0,.55]],iron);
+  housing([0,.01,0],[.42,.265],[[0,.48],[1,.50],[1,.61],[0,.65]],charcoal);
+  ring([0,.01,.654],horizontal,vertical,.225,.036,alarm,1,24);
+  ring([0,.01,.662],horizontal,vertical,.085,.075,filament,1,16);
+  for (const side of [-1,1]) {
+    cube([side*.63,.11,-.11],[.18,.12,.19],charcoal);
+    const pod = [side*.72,.05,-.055];
+    housing(pod,[.26,.30],[[0,-.48],[.75,-.45],[1,-.24],[1,.19],[.69,.34],[0,.34]],iron);
+    ring(add(pod,[0,0,.35]),horizontal,vertical,.138,.051,alarm,1,16,.82);
+    quad([side*.41,-.14,.596],horizontal,vertical,.083,.026,[0,0,1],filament,1);
+  }
+  cube([0,-.49,-.02],[.20,.11,.32],charcoal);
+  quad([0,-.49,.306],horizontal,vertical,.102,.018,[0,0,1],alarm,1);
+  const guardBody = buffer();
+  const effects = {handle:gl.createBuffer(),count:0};
+
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D,texture);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
@@ -724,7 +996,7 @@ function buildRenderer() {
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(.037,.115,.128,1);
 
-  function draw(mesh, pivot = [0,0,0], angle = 0) {
+  function draw(mesh, pivot = zero, angle = 0, translation = zero, accent = zero) {
     gl.bindBuffer(gl.ARRAY_BUFFER,mesh.handle);
     const stride = 48;
     for (const [key, size, offset] of [['p',3,0],['n',3,12],['color',3,24],['uv',2,36],['material',1,44]]) {
@@ -732,10 +1004,52 @@ function buildRenderer() {
       gl.vertexAttribPointer(attribute[key],size,gl.FLOAT,false,stride,offset);
     }
     gl.uniform3fv(loc.pivot,pivot);
+    gl.uniform3fv(loc.translation,translation);
+    gl.uniform3fv(loc.accent,accent);
     gl.uniform2f(loc.spin,Math.cos(angle),Math.sin(angle));
     gl.drawArrays(gl.TRIANGLES,0,mesh.count);
   }
-  return (eye, view, time, captured, flash) => {
+  function streak(from, to, width, color, view) {
+    const delta = difference(to,from);
+    const distance = length(delta);
+    if (distance < .02) return;
+    const axis = scale(delta,1/distance);
+    let crossbar = unit(cross(axis,view.forward));
+    if (length(crossbar) < .01) crossbar = view.up;
+    quad(mix(from,to,.5),axis,crossbar,distance*.5,width,view.forward,color,1);
+  }
+  function drawCombat(battle, eye, view, flightTime) {
+    for (const guard of battle.guards) {
+      if (guard.health > 0) {
+        const look = difference(eye,guard.position);
+        const angle = Math.atan2(look[0],look[2]);
+        const glow = flightTime-guard.damageAt < .13 ? [.34,.29,.24] :
+          guard.aim ? [.23,.065,.02] : zero;
+        draw(guardBody,zero,angle,guard.position,glow);
+        continue;
+      }
+      const age = flightTime-guard.damageAt;
+      if (age > .31) continue;
+      for (let i=0;i<8;i++) {
+        const spark = unit([Math.cos(i*1.7),Math.sin(i*2.6),Math.sin(i*1.7)]);
+        const from = add(guard.position,scale(spark,.32+age*4.4));
+        streak(from,add(from,scale(spark,.16)),.024,filament,view);
+      }
+    }
+    for (const bolt of battle.bolts) {
+      streak(add(bolt.point,scale(bolt.heading,-.45)),add(bolt.point,scale(bolt.heading,.13)),.072,alarm,view);
+      streak(add(bolt.point,scale(bolt.heading,-.18)),add(bolt.point,scale(bolt.heading,.19)),.023,filament,view);
+    }
+    if (battle.laser) streak(battle.laser.from,battle.laser.to,.034,[.54,1,.88],view);
+    if (data.length) {
+      gl.bindBuffer(gl.ARRAY_BUFFER,effects.handle);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);
+      effects.count = data.length/12;
+      data.length = 0;
+      draw(effects);
+    }
+  }
+  return (eye, view, time, captured, flash, battle, flightTime) => {
     const pixelRatio = Math.min(devicePixelRatio, 1.6);
     const resolution = Math.min(pixelRatio, 1920/innerWidth, 1200/innerHeight);
     const w = Math.max(1, Math.round(innerWidth*resolution)), h = Math.max(1, Math.round(innerHeight*resolution));
@@ -756,8 +1070,9 @@ function buildRenderer() {
     draw(station);
     for (let i=0;i<pickups.length;i++) {
       const {id,position} = pickups[i];
-      if (!captured.has(id) && (id !== 'uplink' || captured.size === 2)) draw(tokens[i],position,time*.51);
+      if (!defending(battle,id) && !captured.has(id) && (id !== 'uplink' || captured.size === 2)) draw(tokens[i],position,time*.51);
     }
+    drawCombat(battle,eye,view,flightTime);
   };
 }
 
@@ -770,7 +1085,7 @@ const overlay = get('overlay');
 const hud = get('hud');
 const keys = new Set();
 const binds = new Set(['KeyW','KeyA','KeyS','KeyD','KeyC','Space','KeyQ','KeyE','ArrowUp','ArrowDown',
-  'ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Escape','KeyF','KeyR','KeyM','KeyH']);
+  'ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Escape','KeyF','KeyR','KeyM','KeyH','KeyJ']);
 const deckNames = new Map([[-1,'Sump'],[0,'Service'],[1,'Riser'],[2,'Pressure']]);
 const initialView = () => facing([0,0,-1]);
 const attractPosition = [-1.28,.4,3.27];
@@ -778,6 +1093,8 @@ const attractView = facing(unit([-.24,-.04,-1]));
 
 let mode = 'briefing';
 let view = initialView(), position = START.slice(), velocity = [0,0,0];
+let thrusters = [0,0,0], angular = [0,0,0];
+let battle = newCombat(), auto = false, triggerHeld = false, triggerTap = false;
 let activeBay = byId.get('dock'), checkpoint = activeBay, lastLevelNose = [0,0,-1];
 let visited = new Set(['dock']), captured = new Set();
 let timer = 0, recoveries = 0, impactAge = 0, clock = 0, hintUntil = 0, noticeUntil = 0, contactCount = 0;
@@ -796,6 +1113,7 @@ function preferences(name, value) {
 }
 mouse = preferences('mouse') !== 'off';
 muted = preferences('muted') === 'yes';
+auto = preferences('auto-fire') === 'on';
 
 function timeLabel(seconds) {
   const total = Math.floor(seconds);
@@ -828,6 +1146,11 @@ function tone(frequencies, volume=.075, type='sine', spacing=.12) {
 function clearInput() {
   keys.clear();
   pointerX = pointerY = 0;
+  triggerHeld = triggerTap = false;
+  angular = [0,0,0];
+}
+function stopFlight() {
+  thrusters = velocity = angular = [0,0,0];
 }
 function releaseMouse() {
   if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -856,17 +1179,31 @@ function toggleMouse(id) {
   preferences('mouse',mouse ? 'on' : 'off');
   updateMouseButton(id);
 }
+function initAutoButton(id) {
+  const button = get(id);
+  function update() {
+    button.textContent = auto ? 'Auto-fire on' : 'Auto-fire off';
+    button.setAttribute('aria-pressed',String(auto));
+  }
+  button.onclick = () => {
+    auto = !auto;
+    preferences('auto-fire',auto ? 'on' : 'off');
+    update();
+  };
+  update();
+}
 function freshRun() {
   timer = recoveries = impactAge = hintUntil = noticeUntil = contactCount = 0;
   view = initialView();
   lastLevelNose = view.forward;
   position = START.slice();
-  velocity = [0,0,0];
+  stopFlight();
+  battle = newCombat();
   checkpoint = activeBay = byId.get('dock');
   visited = new Set(['dock']);
   captured = new Set();
   get('toast').hidden = get('pulse').hidden = true;
-  document.body.classList.remove('hit');
+  document.body.classList.remove('hit','damaged');
   setMode('fly');
   tone([196,293],.055);
 }
@@ -882,22 +1219,25 @@ function setMode(next, capture = true) {
     updateHud();
     return;
   }
+  stopFlight();
   releaseMouse();
   overlay.hidden = false;
   hud.hidden = true;
   overlay.classList.toggle('centered',next !== 'briefing');
-  const name = {briefing:'briefing', pause:'pausePanel', chart:'chartPanel', finish:'finishPanel'}[next];
+  const name = {briefing:'briefing', pause:'pausePanel', chart:'chartPanel', finish:'finishPanel', disabled:'disabledPanel'}[next];
   overlay.replaceChildren(get(name).content.cloneNode(true));
   overlay.querySelector('.controls-slot')?.append(get('controls').content.cloneNode(true));
   if (next === 'briefing') {
     overlay.querySelector('[data-build]').textContent = 'v' + BUILD;
     updateMouseButton('mouseMode');
+    initAutoButton('startAuto');
     get('mouseMode').onclick = () => toggleMouse('mouseMode');
     get('start').onclick = freshRun;
     return;
   }
   if (next === 'pause') {
     updateMouseButton('optionsMouse');
+    initAutoButton('optionsAuto');
     get('optionsMouse').onclick = () => toggleMouse('optionsMouse');
     get('resume').onclick = () => setMode('fly');
     get('restart').onclick = freshRun;
@@ -913,6 +1253,11 @@ function setMode(next, capture = true) {
     update();
     get('resume').focus({ preventScroll:true });
   }
+  if (next === 'disabled') {
+    get('retry').onclick = recover;
+    get('restartDisabled').onclick = freshRun;
+    get('retry').focus({preventScroll:true});
+  }
   if (next === 'chart') {
     mapFloor = activeBay.cell[1];
     drawChart();
@@ -923,8 +1268,8 @@ function setMode(next, capture = true) {
     get('stats').innerHTML = '<div><b>' + timeLabel(timer) + '</b>FLIGHT TIME</div>'
       + '<div><b>' + visited.size + '/' + bays.length + '</b>BAYS VISITED</div>'
       + '<div><b>' + recoveries + '</b>RECOVERIES</div>';
-    const previous = Number(preferences('best') || 0);
-    if (!previous || timer < previous) preferences('best',timer.toFixed(3));
+    const previous = Number(preferences('best-combat') || 0);
+    if (!previous || timer < previous) preferences('best-combat',timer.toFixed(3));
     else {
       const best = document.createElement('p');
       best.className = 'map-caption';
@@ -943,19 +1288,22 @@ function notice(text, seconds=2.5) {
 }
 function levelView() {
   view = facing(lastLevelNose);
-  velocity = [0,0,0];
+  stopFlight();
   notice('Leveled · facing ' + fullDirection(view.forward));
   tone([266],.04);
 }
 function recover() {
+  clearInput();
   position = checkpoint.id === 'dock' ? START.slice() : checkpoint.center.slice();
-  velocity = [0,0,0];
+  stopFlight();
   view = facing(lastLevelNose);
   activeBay = checkpoint;
   recoveries++;
   hintUntil = 0;
   impactAge = 0;
-  notice('Recovered in ' + activeBay.name + '. Recordings retained.');
+  resetThreats(battle,timer);
+  if (mode === 'disabled') setMode('fly');
+  notice('Recovered in ' + activeBay.name + '. Progress retained.');
   tone([174,261],.06);
 }
 function sonar() {
@@ -987,6 +1335,7 @@ function updateHud() {
     else if (!captured.has('thermal')) objective = 'Thermal vault via the east passage';
   }
   if (activeBay.id === 'blind') objective = 'Sealed lock · return to Crosswell';
+  if (defending(battle,activeBay.id)) objective = 'Disable the security drone';
   setText('objective',objective);
   for (const id of ['thermal','pressure']) {
     const key = get(id);
@@ -999,6 +1348,13 @@ function updateHud() {
   setText('speed',length(velocity).toFixed(1) + ' m/s');
   setText('deck',deckNames.get(activeBay.cell[1]).toUpperCase() + ' DECK');
   setText('elapsed',timeLabel(timer));
+  setText('hullLabel','Hull ' + battle.hull + '%');
+  if (get('hull').value !== battle.hull) get('hull').value = battle.hull;
+  const target = battle.target?.health > 0 ? battle.target : null;
+  get('reticle').classList.toggle('locked',Boolean(target));
+  get('reticle').classList.toggle('confirmed',timer-battle.hitAt < .155);
+  const charging = battle.guards.some(guard => guard.bay === activeBay && guard.aim);
+  setText('combatStatus',charging ? 'GUARD CHARGING' : target ? (auto ? 'AUTO LOCK' : 'GUARD IN SIGHT') : auto ? 'AUTO-FIRE ON' : '');
   const pitch = Math.round(Math.asin(clamp(view.forward[1],-1,1)) * 180 / Math.PI);
   const reference = facing(view.forward).up;
   const bank = Math.round(Math.atan2(dot(cross(reference,view.up),view.forward),dot(reference,view.up)) * 180 / Math.PI);
@@ -1061,24 +1417,35 @@ function drawChart() {
   get('mapCaption').textContent = 'You are in ' + activeBay.name + ' (' + deckNames.get(activeBay.cell[1]) + '). Solid bays visited · dashed bays connected · ↑↓ shafts.';
 }
 function updateFlight(dt) {
+  if (!dt) return;
   timer += dt;
   const axis = (positive,negative) => Number(keys.has(positive))-Number(keys.has(negative));
-  const turning = 1.73;
-  const yaw = -axis('ArrowRight','ArrowLeft')*turning*dt - clamp(pointerX,-180,180)*.00245;
-  const pitch = axis('ArrowUp','ArrowDown')*turning*dt - clamp(pointerY,-180,180)*.00245;
-  const roll = axis('KeyQ','KeyE')*1.83*dt;
+  const angles = [-axis('ArrowRight','ArrowLeft')*1.89,axis('ArrowUp','ArrowDown')*1.89,axis('KeyQ','KeyE')*1.99]
+    .map((target,i) => turnStep(angular[i],target,dt));
+  angular = angles.map(result=>result.rate);
+  const yaw = angles[0].angle - clamp(pointerX,-180,180)*.00245;
+  const pitch = angles[1].angle - clamp(pointerY,-180,180)*.00245;
+  const roll = angles[2].angle;
   if (yaw || pitch || roll) view = changeView(view,yaw,pitch,roll);
   pointerX = pointerY = 0;
   if (Math.abs(view.forward[1]) < .965) lastLevelNose = unit([view.forward[0],0,view.forward[2]]);
   const vector = add(add(scale(view.forward,axis('KeyW','KeyS')),scale(view.right,axis('KeyD','KeyA'))),scale(view.up,axis('Space','KeyC')));
   const braking = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const throttle = unit(vector);
-  const desired = scale(throttle,braking ? 1.75 : 7.2);
-  const damping = braking ? 16 : (length(vector) ? 6.7 : 8.8);
-  velocity = mix(velocity,desired,1-Math.exp(-damping*dt));
-  const result = sweep(position,velocity,dt);
+  const desired = scale(throttle,braking ? CRAWL_SPEED : CRUISE_SPEED);
+  const rate = braking ? BRAKE_RATE : !length(vector) ? RELEASE_RATE : (dot(vector,velocity)<-.15 ? REVERSE_RATE : THRUST_RATE);
+  const flight = flightStep(thrusters,velocity,desired,rate,dt);
+  const drift = scale(flight.travel,1/dt);
+  const result = sweep(position,drift,dt);
   position = result.position;
-  velocity = result.velocity;
+  velocity = flight.velocity;
+  thrusters = flight.filtered;
+  for (let i=0;i<3;i++) {
+    if (drift[i] && !result.velocity[i]) {
+      velocity[i] = 0;
+      if (thrusters[i]*drift[i] > 0) thrusters[i] = 0;
+    }
+  }
   if (result.impact > 1.55 && impactAge < .045) {
     impactAge = .24;
     contactCount++;
@@ -1086,14 +1453,23 @@ function updateFlight(dt) {
   }
   const bay = bayAt(position);
   if (bay && bay !== activeBay) {
-    activeBay = checkpoint = bay;
+    activeBay = bay;
     visited.add(bay.id);
     if (bay.id === 'hub' && visited.size === 2) notice('Crosswell · Space rises, C dives.',3.3);
     if (bay.id === 'blind') notice('Sealed passage · turn or reverse back to Crosswell.',4);
     if (bay.id === 'uplink' && captured.size < 2) notice('The uplink needs both recordings.',4);
   }
+  if (!defending(battle,activeBay.id)) checkpoint = activeBay;
+  const attacked = updateCombat(battle,position,view,activeBay,timer,dt,triggerHeld || triggerTap || keys.has('KeyJ'),auto);
+  triggerTap = false;
+  if (battle.hull <= 0) {
+    setMode('disabled');
+    return;
+  }
+  if (attacked) notice('Hull hit · strafe, retreat, or press R to recover.',1.35);
   for (const item of pickups) {
     if (captured.has(item.id) || activeBay.id !== item.id || length(difference(item.position,position)) > 1.68) continue;
+    if (defending(battle,item.id)) continue;
     if (item.id === 'uplink') {
       if (captured.size === 2) {
         tone([261,392,523,659],.09,'sine',.14);
@@ -1113,6 +1489,11 @@ get('chart').onclick = () => setMode('chart');
 get('ping').onclick = sonar;
 get('level').onclick = levelView;
 canvas.addEventListener('click',() => { if (mode === 'fly') captureMouse(); });
+document.addEventListener('mousedown',event => {
+  if (mode !== 'fly' || event.button !== 0 || (event.target !== canvas && document.pointerLockElement !== canvas)) return;
+  triggerHeld = triggerTap = true;
+});
+document.addEventListener('mouseup',event => { if (event.button === 0) triggerHeld = false; });
 document.addEventListener('pointerlockchange',() => {
   const capturedMouse = document.pointerLockElement === canvas;
   lockPending = false;
@@ -1167,11 +1548,12 @@ function tick(timestamp) {
     updateFlight(dt);
     impactAge = Math.max(0,impactAge-dt);
     document.body.classList.toggle('hit',impactAge > 0);
+    document.body.classList.toggle('damaged',timer-battle.hurtAt < .22);
     if (clock > noticeUntil) get('toast').hidden = true;
     updateHud();
   }
   const briefing = mode === 'briefing';
-  render(briefing ? attractPosition : position,briefing ? attractView : view,clock,captured,impactAge*.9);
+  render(briefing ? attractPosition : position,briefing ? attractView : view,clock,captured,impactAge*.9,battle,timer);
   requestAnimationFrame(tick);
 }
 
