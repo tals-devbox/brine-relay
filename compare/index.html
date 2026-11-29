@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Compare Brine Relay textures</title>
+<style>
+:root {font-family:"Segoe UI",system-ui,sans-serif;color:#ecf7f4;background:#0a181c;--line:#456369;--mist:#a8bfc2;--mint:#b6f1df}
+* {box-sizing:border-box}
+body {margin:0}
+main {max-width:1216px;margin:auto;padding:clamp(18px,4vw,50px)}
+h1 {font-size:clamp(2.15rem,6vw,4.35rem);line-height:.98;letter-spacing:-.066em;margin:0 0 .32em;color:#f2efdd}
+h2 {font-size:clamp(1.25rem,2vw,1.62rem);letter-spacing:-.026em;margin:0}
+p {color:var(--mist);line-height:1.5;margin:.5em 0 1em}
+a,button {font:inherit;font-weight:700;color:#0a2424;background:var(--mint);border:1px solid var(--mint);border-radius:4px;padding:9px 13px;text-decoration:none;display:inline-block}
+a:hover,button:hover:not(:disabled) {background:#d5fbef}
+button {cursor:pointer}
+button:disabled {opacity:.65;cursor:default}
+a:focus-visible,button:focus-visible {outline:2px solid #faba79;outline-offset:3px}
+.grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0 28px}
+article {border:1px solid var(--line);background:#10262b;border-radius:7px;overflow:hidden}
+article img {width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#071417}
+article .details {padding:13px 16px 16px}
+article p {font-size:.93rem;margin:.34em 0 .8em}
+.controls {display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-block:13px}
+#status {color:var(--mint);font-variant-numeric:tabular-nums}
+#stage {border:1px solid var(--line);background:#102126;border-radius:4px;aspect-ratio:16/10;overflow:hidden}
+#stage iframe {width:100%;height:100%;display:block;border:0}
+table {border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;margin:16px 0;line-height:1.42}
+th,td {border-bottom:1px solid var(--line);padding:8px;text-align:left}
+th:first-child {width:44%}
+#method {font-size:.88rem}
+[hidden] {display:none!important}
+@media(max-width:650px){.grid{gap:9px}article .details {padding:10px} article p{font-size:.8rem}th,td{padding:6px;font-size:.8rem}}
+@media(max-width:365px){.grid {grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Compare Brine Relay textures</h1>
+  <p>Both editions use the same maze, controls and enemies. These views show the same bay from the same position.</p>
+  <div class="grid">
+    <article>
+      <img src="classic.webp" width="768" height="432" alt="Classic Heat Exchanger bay and security drone">
+      <div class="details"><h2>Classic</h2><p>Original materials, flat finish.</p><a href="../classic/">Play Classic</a></div>
+    </article>
+    <article>
+      <img src="textured.webp" width="768" height="432" alt="The same bay and security drone with weathered steel and ceramic armor">
+      <div class="details"><h2>Texture Edition</h2><p>Generated enamel, bronze, grating and armor.</p><a href="../texture-edition/">Play Texture Edition</a></div>
+    </article>
+  </div>
+  <section aria-labelledby="testHeading">
+    <h2 id="testHeading">Test on this device</h2>
+    <p>Runs the same camera path in both games at the same resolution. Allow about 25 seconds and keep this tab visible.</p>
+    <div class="controls">
+      <button id="run" type="button">Run rendering comparison</button>
+      <span id="status" role="status"></span>
+    </div>
+    <div id="stage" hidden aria-label="Benchmark flight preview"></div>
+    <div id="results" hidden>
+      <table aria-label="Rendering comparison">
+        <thead><tr><th scope="col">Measurement</th><th scope="col">Classic</th><th scope="col">Texture Edition</th></tr></thead>
+        <tbody id="numbers"></tbody>
+      </table>
+      <p id="method"></p>
+    </div>
+  </section>
+</main>
+<script>
+'use strict';
+const sample = document.getElementById('stage');
+const button = document.getElementById('run');
+const status = document.getElementById('status');
+const results = document.getElementById('results');
+const numbers = document.getElementById('numbers');
+const labels = {classic:'Classic',texture:'Texture Edition'};
+const builds = {classic:'../classic/',texture:'../texture-edition/'};
+let hiddenDuringTest = false;
+let latestComparison;
+document.addEventListener('visibilitychange',() => { if (document.hidden) hiddenDuringTest = true; });
+
+function installCamera() {
+  const renderer = render;
+  render = () => {};
+  overlay.hidden = hud.hidden = true;
+  const survey = newCombat();
+  const finished = new Set(['thermal','pressure']);
+  const points = [
+    { from:[0,.08,1.5], to:[0,.25,-7.75], forward:[.043,-.035,-1] },
+    { from:[0,.15,-8], to:[0,15.25,-8], forward:[.04,1,-.085] },
+    { from:[15.7,-7.93,-15.97], to:[10.15,-7.93,-15.97], forward:[-1,.017,.007] },
+    { from:[-8,16,-15.6], to:[-8,16,-21.4], forward:[.002,0,-1] },
+    { from:[0,8,-24.4], to:[0,8,-30.1], forward:[0,-.01,-1] }
+  ];
+  return {
+    draw(segment, time) {
+      const {from,to,forward} = points[segment];
+      const eye = mix(from,to,time);
+      renderer(eye,facing(unit(forward)),time*1.25,segment===4 ? finished : new Set(),0,survey,0);
+    },
+    finish() { gl.finish(); },
+    size() { return [gl.drawingBufferWidth,gl.drawingBufferHeight]; }
+  };
+}
+const raf = () => new Promise(resolve => requestAnimationFrame(resolve));
+const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
+function percentile(values,p) {
+  const sorted = values.slice().sort((a,b)=>a-b);
+  return sorted[Math.floor((sorted.length-1)*p)];
+}
+function number(value, precision=1) {
+  return value.toLocaleString(undefined,{minimumFractionDigits:precision,maximumFractionDigits:precision});
+}
+async function loadFrame(name) {
+  const previous = sample.querySelector('iframe');
+  if (previous) previous.remove();
+  const frame = document.createElement('iframe');
+  frame.title = labels[name]+' benchmark camera';
+  frame.src = builds[name];
+  const readySince = performance.now();
+  sample.hidden = false;
+  sample.replaceChildren(frame);
+  const deadline = readySince + 13000;
+  while (performance.now()<deadline) {
+    if(frame.contentDocument?.getElementById('start')) {
+      const period = performance.now()-readySince;
+      await raf();
+      const page = frame.contentWindow;
+      const nav = page.performance.getEntriesByType('navigation')[0];
+      const camera = page.eval('('+installCamera.toString()+')()');
+      return {frame,camera,period,decoded:nav.decodedBodySize,encoded:nav.encodedBodySize};
+    }
+    await delay(13);
+  }
+  throw Error('The '+labels[name]+' flight display did not load.');
+}
+async function runPass(name,pass) {
+  status.textContent = labels[name]+' · run '+pass+' of 6';
+  const {frame,camera,period,decoded,encoded} = await loadFrame(name);
+  for (let i=0;i<10;i++) {
+    await raf();
+    camera.draw(0,i/10);
+  }
+  const frameIntervals = [], submit = [], drawComplete = [];
+  let begin = await raf(), now = begin;
+  while (now-begin<3600) {
+    if (hiddenDuringTest) throw Error('Keep this tab visible while measuring.');
+    const last = now;
+    now = await raf();
+    const elapsed = (now-begin)/720;
+    const path = Math.min(4,Math.floor(elapsed));
+    const submitStart = performance.now();
+    camera.draw(path,Math.min(.999,elapsed-path));
+    submit.push(performance.now()-submitStart);
+    frameIntervals.push(now-last);
+  }
+  camera.finish();
+  for (let i=0;i<35;i++) {
+    await raf();
+    if (hiddenDuringTest) throw Error('Keep this tab visible while measuring.');
+    const started = performance.now();
+    camera.draw(Math.floor(i/7),(i%7)/6);
+    camera.finish();
+    drawComplete.push(performance.now()-started);
+  }
+  const size = camera.size();
+  frame.remove();
+  return {name,period,decoded,encoded,size,frameIntervals,submit,drawComplete};
+}
+function renderResults(passes) {
+  const split = name => passes.filter(item=>item.name===name);
+  const a = split('classic'), b = split('texture');
+  const get = (runs,key) => runs.flatMap(run=>run[key]);
+  const timings = [
+    ['First load to Launch',...([a,b].map(run=>number(run[0].period,0)+' ms'))],
+    ['Repeat load to Launch',...([a,b].map(run=>number((run[1].period+run[2].period)/2,0)+' ms'))],
+    ['Compressed game document',...([a,b].map(run=>number(run[0].encoded/1000,1)+' kB'))],
+    ['Frame interval · median',...([a,b].map(run=>number(percentile(get(run,'frameIntervals'),.5))+' ms'))],
+    ['Frame interval · 95th percentile',...([a,b].map(run=>number(percentile(get(run,'frameIntervals'),.95))+' ms'))],
+    ['Frames over 25 ms',...([a,b].map(run=>get(run,'frameIntervals').filter(time=>time>25).length+' / '+get(run,'frameIntervals').length))],
+    ['Render to completion · median',...([a,b].map(run=>number(percentile(get(run,'drawComplete'),.5),2)+' ms'))]
+  ];
+  numbers.replaceChildren(...timings.map(([name,...values]) => {
+    const row = document.createElement('tr');
+    const heading = document.createElement('th');
+    heading.scope = 'row';
+    heading.textContent = name;
+    row.append(heading,...values.map(value => {
+      const data = document.createElement('td');
+      data.textContent = value;
+      return data;
+    }));
+    return row;
+  }));
+  const sameSize = passes.every(run=>run.size.join('x')===passes[0].size.join('x'));
+  document.getElementById('method').textContent = 'Render size '+passes[0].size.join(' × ')+' px. '+
+    (sameSize ? '' : 'The render size changed during the run. Repeat at a stable window size. ')+
+    'Frame intervals include browser display pacing. The separate render-to-completion test waits for WebGL work after every draw. Load times reflect your cache and network.';
+  results.hidden = false;
+}
+button.onclick = async () => {
+  button.disabled = true;
+  hiddenDuringTest = document.hidden;
+  latestComparison = undefined;
+  results.hidden = true;
+  const runs = [];
+  try {
+    for (const name of ['classic','texture','texture','classic','classic','texture']) runs.push(await runPass(name,runs.length+1));
+    latestComparison = runs;
+    renderResults(runs);
+    status.textContent = 'Comparison complete';
+  } catch (error) {
+    status.textContent = error.message+' Try again from this page.';
+  } finally {
+    button.disabled = false;
+    sample.replaceChildren();
+    sample.hidden = true;
+  }
+};
+</script>
+</body>
+</html>
