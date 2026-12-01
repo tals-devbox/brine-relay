@@ -4430,7 +4430,11 @@ function buildRenderer([materialAtlas,seaPlate,equipmentPlate,vistaPlate,chapter
       }
       float range=length(ray);
       vec3 rd=ray/max(.001,range);
-      if(material>53.9&&material<54.1) {
+      if(material>67.8&&material<68.2) {
+        float lightThroughWater=.30+.70*exp(-range*.012);
+        gl_FragColor=vec4(tint*lightThroughWater+vec3(.014,.029,.044),1.);
+        return;
+      } else if(material>53.9&&material<54.1) {
         float azimuth=atan(rd.x,rd.z),elevation=asin(clamp(rd.y,-1.,1.));
         vec2 sky=vec2(.5+azimuth*.3125,.45-elevation*.71);
         float usePlate=(1.-smoothstep(.92,1.52,abs(azimuth)))*(1.-smoothstep(.49,.91,abs(elevation)));
@@ -5427,14 +5431,32 @@ function buildRenderer([materialAtlas,seaPlate,equipmentPlate,vistaPlate,chapter
       const mouth=add(center,scale(axis,length+.10));
       if(z<0) {
         const rim=add(mouth,scale(axis,.064));
-        tube(rim,u,v,3.12,2.53,[.59,.48,.38],clad,detail?26:16);
-        for(const y of [3.27,4.05]) {
-          const band=add(add(rim,scale(v,y)),scale(axis,.20));
-          quad(band,u,v,2.41,.33,axis,[.54,.40,.26],clad);
-          quad(add(band,scale(axis,.025)),u,v,2.17,.235,axis,[1.28,.57,.20],1);
+        const copper=[.67,.45,.29],returnLight=[1.33,.72,.25],returnLens=68;
+        tube(rim,u,v,3.41,2.51,copper,clad,detail?32:20);
+        tube(add(rim,scale(axis,.13)),u,v,3.25,2.94,returnLight,returnLens,detail?32:20);
+        for(const side of [-1,1]) {
+          const bustle=add(center,add(scale(u,side*16.4),[0,.1,-4.3]));
+          pressureShell(bustle,u,13.4,5.8,.83,[.44,.50,.54]);
+          const girder=add(rim,add(scale(u,side*5.9),[0,-.7,-1.23]));
+          stamp('spine-brace',girder,[.68,6.06,.78],headingAxes(side*.12),copper,clad);
+          const root=add(girder,[0,-6.0,-.42]);
+          stamp(leg,add(root,[0,-27.5,0]),[2.32,27.9,2.51],headingAxes(side*.2),[.40,.48,.53],metal);
+          const sill=add(rim,add(scale(u,side*2.01),[0,-2.14,-3.15]));
+          quad(add(sill,[0,-.023,0]),u,axis,.164,3.10,UP,copper,clad);
+          quad(sill,u,axis,.108,3.0,UP,returnLight,returnLens);
+        }
+        for(const [y,width] of [[3.93,6.42],[5.46,5.11]]) {
+          const band=add(add(rim,scale(v,y)),scale(axis,.05));
+          stamp('clinic-channel',band,[.51,.43,width],headingAxes(Math.PI*.5),copper,clad);
+          quad(add(band,scale(axis,.54)),u,v,width*.94,.27,axis,returnLight,returnLens);
+        }
+        for(const side of [-1,1]) {
+          const pilaster=add(rim,add(scale(u,side*4.32),[0,.45,.47]));
+          stamp('clinic-channel',add(pilaster,[0,0,-.31]),[.31,.31,2.61],[u,axis,v],copper,clad);
+          quad(pilaster,u,v,.21,2.50,axis,returnLight,returnLens);
         }
       } else if(x<0) {
-        const shell=[.43,.53,.42],guide=[.40,1.02,.52];
+        const shell=[.35,.42,.36],guide=[.38,.83,.46];
         const front=add(mouth,scale(axis,.25));
         for(const side of [-1,1]) {
           const outside=add(front,scale(u,side*3.38));
@@ -5455,6 +5477,11 @@ function buildRenderer([materialAtlas,seaPlate,equipmentPlate,vistaPlate,chapter
           const inner=add(mouth,scale(axis,.084));
           quad(add(inner,scale(u,2.54*side)),u,v,.069,.72,axis,guide,1);
         }
+        const med=add(add(mouth,scale(v,5.58)),scale(axis,-1.42));
+        stamp('lamp-cassette',med,[1.52,1.25,.60],[u,v,axis],shell,clad);
+        const lens=add(med,scale(axis,.66)),repair=[.32,.86,.43];
+        quad(lens,u,v,.90,.22,axis,repair,68);
+        quad(lens,u,v,.22,.88,axis,repair,68);
       } else {
         tube(mouth,u,v,3.0,2.37,boneInk,clad,22);
         tube(add(mouth,scale(axis,.09)),u,v,2.43,2.29,washBlue,1,22);
@@ -5867,12 +5894,13 @@ function buildRenderer([materialAtlas,seaPlate,equipmentPlate,vistaPlate,chapter
     const id=full&&hero?'violet-kelp-fan':'violet-kelp-fan-lod1';
     const original=authorMesh(id), {halfExtents,centerOffset}=WORKSHOP_BOUNDS[id];
     const sin=Math.sin(angle),cos=Math.cos(angle), maxY=2.20;
+    const heightScale=flowSide ? .72 : 1;
     const rotate=([x,y,z])=>[x*cos+z*sin,flowSide?-y:y,flowSide?x*sin-z*cos:z*cos-x*sin];
     const rootPhase=flowSide?flowSide*(phase+.1):phase;
     for(let i=0;i<original.length;i+=7) {
       const local=[0,1,2].map(j=>original[i+j]*halfExtents[j]/32767+centerOffset[j]);
-      const position=add(root,scale(rotate(local),size));
-      const normal=rotate(unit([original[i+3],original[i+4],original[i+5]]));
+      const position=add(root,scale(rotate([local[0],local[1]*heightScale,local[2]]),size));
+      const normal=rotate(unit([original[i+3],original[i+4]/heightScale,original[i+5]]));
       const height=clamp(local[1]/maxY,0,1),group=original[i+6];
       const tone=group===4?mix(baseTint,[.46,.36,.26],.30):
         mix(baseTint,[.63,.21,.79],.18+.47*height);
@@ -6011,7 +6039,7 @@ function buildRenderer([materialAtlas,seaPlate,equipmentPlate,vistaPlate,chapter
       if(id==='C04') {
         for(let i=0;i<(full?11:6);i++) {
           const side=i%2?1:-1,stage=(i*3.79)%15-7.5;
-          const p=oriented(room,[side*(5.15+(i%3)*.73),y-.64,stage]);
+          const p=oriented(room,[side*(5.58+(i%3)*.73),y-.64,stage]);
           tube(add(p,[0,.21,0]),workshopX,workshopZ,.67,.47,[.18,.28,.31],TILE['clinic-gasket'],full?14:8);
           stamp('support-column',add(p,[0,.39,0]),[.14,.29,.14],[workshopX,workshopY,workshopZ],
             METAL,TILE['clinic-resin']);
