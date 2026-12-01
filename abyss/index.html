@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
 <title>Brine Relay · Abyss Edition</title>
@@ -278,12 +278,85 @@ body.damaged .glass { box-shadow:inset 0 0 14vmin #ad402b9c; }
   .chart-body {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(185px,56%) minmax(0,1fr)}
   .chart-view {border-right:0;border-bottom:1px solid #35525b}
 }
+
+.touch-zones,.touch-instructions {display:none}
+.touch-flight .desktop-instructions,.touch-flight .hud-keys,.touch-flight #optionsMouse,.touch-flight #startMouse,
+.touch-flight kbd,.touch-flight .hud-bottom,.touch-flight #minimapHide {display:none}
+.touch-flight .touch-zones,.touch-flight .touch-instructions {display:block}
+.touch-flight .touch-zones {position:absolute;inset:0;z-index:2;pointer-events:none}
+.touch-flight .thumb-zone {position:absolute;inset:0 50% 0 0;touch-action:none;pointer-events:auto;user-select:none}
+.touch-flight #touchLook,.touch-flight .swapped #touchMove {inset:0 0 0 50%}
+.touch-flight .swapped #touchLook {inset:0 50% 0 0}
+.touch-flight .thumb-zone span {position:absolute;bottom:max(11px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;
+  color:#c1d9d9;text-shadow:0 1px 4px #041217,0 0 7px #041217;font:600 11px system-ui;white-space:nowrap}
+.touch-flight .thumb-mark {position:absolute;translate:-50% -50%;width:20px;height:20px;border:1px solid #c7e5e1aa;
+  border-radius:50%;box-shadow:0 0 5px #041217c0;pointer-events:none}
+.touch-flight #touchAction {position:absolute;bottom:max(29px,calc(env(safe-area-inset-bottom) + 22px));
+  right:max(13px,env(safe-area-inset-right));pointer-events:auto;touch-action:none;min-width:64px;background:#13313be8;color:#e7f2ef}
+.touch-flight .swapped #touchAction {left:max(13px,env(safe-area-inset-left));right:auto}
+.touch-flight #touchAction[data-kind=fire] {background:#efb680;color:#25180e;border-color:#fbd2a9}
+.touch-flight #touchAction.pressed {filter:brightness(1.25)}
+.touch-flight button,.touch-flight select,.touch-flight #chartName {min-height:48px}
+.touch-flight button {min-width:48px}
+.touch-flight .hud-top {inset:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) auto max(10px,env(safe-area-inset-left));
+  z-index:3;pointer-events:none}
+.touch-flight .hud-top .instrument {padding:.36rem .55rem}
+.touch-flight .hud-top .objective {max-width:min(46%,19rem);background:#102530d5}
+.touch-flight .hud-top .objective .eyebrow,.touch-flight #goalDetail,.touch-flight .samples,.touch-flight #elapsed,
+.touch-flight #deck,.touch-flight #laserStatus,.touch-flight #bearing {display:none}
+.touch-flight .objective #objective {margin:0;font-size:.85rem;line-height:1.15}
+.touch-flight #pause {padding:0 .75rem;margin:0;pointer-events:auto}
+.touch-flight .readout {background:transparent;border:0}
+.touch-flight .flight-map {top:max(68px,calc(env(safe-area-inset-top) + 64px));right:max(13px,env(safe-area-inset-right));
+  width:76px;pointer-events:none;z-index:1}
+.touch-flight .flight-map canvas {display:block;width:100%;height:auto;aspect-ratio:1}
+.touch-flight .calibration {left:max(12px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));bottom:auto;
+  translate:none;transform:none;width:min(31vw,240px);z-index:1;pointer-events:none}
+.touch-flight .calibration span {font-size:.73rem}
+.touch-flight .focus,.touch-flight .caption,.touch-flight .toast,.touch-flight .reticle,.touch-flight #routeCue {pointer-events:none}
+.touch-flight .focus {top:calc(50% + 16px);max-width:53vw;font-size:.72rem}
+.touch-flight .caption {bottom:12%;max-width:58vw;padding:.3rem .55rem;font-size:.78rem}
+.touch-flight .toast {bottom:23%;font-size:.73rem}
+.touch-flight .touch-help p {margin:.45rem 0;font-size:.87rem;line-height:1.4}
+.touch-flight .touch-menu {display:flex;flex-wrap:wrap;gap:.35rem;margin:.75rem 0}
+.touch-flight .portrait-hint {display:none}
+.touch-flight.no-writing .touch-zones span {visibility:hidden}
+.touch-flight.no-writing .hud-top {visibility:visible}
+.touch-flight.no-writing .hud-top .objective {visibility:hidden}
+.touch-flight.no-writing #pause {font-size:0}
+.touch-flight.no-writing #pause::after {content:'Ⅱ';font-size:1rem}
+.touch-flight.no-writing #touchAction {font-size:0}
+.touch-flight.no-writing #touchAction::after {content:'◆';font-size:1rem}
+.touch-flight.no-writing #touchAction[data-kind=fire]::after {content:'⊕'}
+.touch-flight .overlay:not(.opening-mode) {overflow:auto;overscroll-behavior:contain;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.touch-flight .overlay.centered:not(.opening-mode) {align-items:start}
+.touch-flight .compact {margin-block:auto}
+.touch-flight #playerChart {touch-action:none}
+.touch-flight .chart-tools-panel small {display:none}
+.touch-flight .opening button {bottom:max(12px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right))}
+@media (orientation:portrait) {
+  .touch-flight .portrait-hint {display:block;padding:.45rem .65rem;background:#1c3139;border:1px solid #46616a}
+  .touch-flight #resume {display:none}
+}
+@media (orientation:landscape) and (max-height:480px) {
+  .touch-flight .chart-body {grid-template-columns:minmax(0,1.5fr) minmax(13rem,1fr);grid-template-rows:none;min-height:0}
+  .touch-flight .chart-view {min-height:0}
+  .touch-flight .survey-chart {min-height:0;max-height:none;height:calc(100dvh - 24px)}
+  .touch-flight .chart-tools {gap:.22rem}
+  .touch-flight .chart-tools button {font-size:.68rem;padding:.15rem .32rem}
+}
 </style>
 </head>
 <body>
 <canvas id="flight" aria-label="Underwater station, first-person view"></canvas>
 <div class="glass" aria-hidden="true"></div>
 <section id="hud" class="hud" aria-label="Flight instruments" hidden>
+  <div id="touchZones" class="touch-zones" aria-label="Touch flight">
+    <div id="touchMove" class="thumb-zone"><span id="touchMoveLabel">Thrust</span></div>
+    <div id="touchLook" class="thumb-zone"><span id="touchLookLabel">Look</span></div>
+    <i id="touchMoveMark" class="thumb-mark" hidden></i><i id="touchLookMark" class="thumb-mark" hidden></i>
+    <button id="touchAction" type="button" hidden>Use</button>
+  </div>
   <header class="hud-top">
     <div class="instrument objective">
       <div class="eyebrow">MICA / SURVEY VEHICLE</div>
@@ -341,7 +414,7 @@ body.damaged .glass { box-shadow:inset 0 0 14vmin #ad402b9c; }
       <button class="secondary" id="debugStart" type="button" hidden>Debug jump</button>
     </div>
     <div class="controls-slot"></div>
-    <div class="splash-footer"><span>Desktop · keyboard with optional mouse look</span><span data-build></span></div>
+    <div class="splash-footer"><span class="desktop-instructions">Desktop · keyboard with optional mouse look</span><span class="touch-instructions">Touch flight · rotate to landscape to fly</span><span data-build></span></div>
   </article>
 </template>
 <template id="debugPanel">
@@ -376,7 +449,12 @@ body.damaged .glass { box-shadow:inset 0 0 14vmin #ad402b9c; }
   </article>
 </template>
 <template id="controls">
-  <div class="control-grid" aria-label="Default controls">
+  <div class="touch-instructions touch-help">
+    <p><strong>Move zone.</strong> Drag to thrust or strafe. Tap to switch to rise and dive.</p>
+    <p><strong>Look zone.</strong> Drag to turn or pitch. Tap to switch turning to roll.</p>
+    <p>Ease your thumb back or lift it to settle. Hold and drag Fire to aim while shooting.</p>
+  </div>
+  <div class="control-grid desktop-instructions" aria-label="Default controls">
     <div><kbd>W A S D</kbd> Thrust / strafe</div><div><kbd>Space</kbd> / <kbd>C</kbd> Rise / dive</div>
     <div><kbd>Mouse</kbd> / <kbd>↑ ↓ ← →</kbd> Look</div><div><kbd>Q</kbd> Roll left · <kbd>E</kbd> Roll right</div>
     <div><kbd>Shift</kbd> Brake / fine thrust</div><div><kbd>F</kbd> Level · <kbd>R</kbd> Recover</div>
@@ -388,8 +466,15 @@ body.damaged .glass { box-shadow:inset 0 0 14vmin #ad402b9c; }
   <article class="panel compact">
     <div class="eyebrow">MICA / MAINTENANCE</div><h2 id="heading">Flight paused</h2>
     <div class="actions"><button class="primary" id="resume" type="button">Resume flight</button><button class="secondary" id="optionsMouse" type="button"></button><button class="secondary" id="optionsWriting" type="button"></button><button class="secondary" id="autoPulseToggle" type="button" hidden title="Fire automatically when the reticle is on an exposed sentry">Auto-fire off</button></div>
+    <p class="touch-instructions portrait-hint">Rotate your phone to landscape to fly.</p>
+    <div class="touch-instructions touch-menu">
+      <button id="touchChart" type="button" hidden>Mapping Module</button><button id="touchLamp" type="button" hidden>Work lamp</button>
+      <button id="touchLens" type="button" hidden>Lens</button><button id="touchLevel" type="button">Level view</button>
+      <button id="touchLog" type="button">Mission log</button><button id="touchSwap" type="button">Swap hands</button>
+      <button id="touchRecover" type="button">Recover at checkpoint</button>
+    </div>
     <div class="controls-slot"></div>
-    <div class="secondary-actions"><button id="audioToggle" type="button"></button><button id="musicToggle" type="button"></button><button id="siltToggle" type="button"></button><button id="artToggle" type="button" hidden></button><button id="minimapToggle" type="button"></button><button id="fullscreenToggle" type="button">Fullscreen</button><button id="restart" type="button">Start a new survey</button></div>
+    <div class="secondary-actions"><button id="audioToggle" type="button"></button><button id="musicToggle" type="button"></button><button id="siltToggle" type="button"></button><button id="artToggle" type="button" hidden></button><button id="minimapToggle" type="button"></button><button id="fullscreenToggle" type="button">Fullscreen</button><button id="debugPause" type="button" hidden>Debug jump</button><button id="debugExit" type="button" hidden>Return to normal campaign</button><button id="restart" type="button">Start a new survey</button></div>
   </article>
 </template>
 <template id="disabledPanel">
@@ -1844,7 +1929,8 @@ function stepFixture(point) {
   const id=point.id;
   if(id.startsWith('WDOCK')) {startRepair(point);return;}
   if(id==='WBACK') {returnToUplink();return;}
-  if(id==='WOPT') {announce('Aim the work lamp at the receiver and hold X.',3);return;}
+  if(id==='WOPT') {announce(touch.enabled?'Aim the work lamp at the receiver, then press Hold.':
+    'Aim the work lamp at the receiver and hold X.',3);return;}
   if(point.kind==='find') {
     if(darkClues.has(id)) {
       if(!mission.flags.has('U01')||!mission.flags.has('lampOn')) {
@@ -2798,18 +2884,30 @@ function openChart() {
     if(roomNow) pickChart(roomNow.id);else {chartUI.selection=null;updateChart(true);}
     persistChart('Tag removed.');
   };
-  let drag;
+  const drags=new Map();
+  const pinch=()=>{
+    const [a,b]=drags.values();
+    return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,span:Math.hypot(a.x-b.x,a.y-b.y)}:null;
+  };
   canvas.onpointerdown=event=>{
-    if(![0,2].includes(event.button)) return;
+    if(![0,2].includes(event.button)||drags.size>=2) return;
     canvas.focus();canvas.setPointerCapture(event.pointerId);
-    drag={x:event.clientX,y:event.clientY,pan:event.button===2||event.shiftKey||chartUI.panMode,moved:false};
+    drags.set(event.pointerId,{x:event.clientX,y:event.clientY,pan:event.button===2||event.shiftKey||chartUI.panMode,moved:false});
+    if(drags.size===2) for(const drag of drags.values()) drag.moved=true;
   };
   canvas.onpointermove=event=>{
+    const drag=drags.get(event.pointerId);
     if(!drag) return;
     const x=event.clientX-drag.x,y=event.clientY-drag.y;
     if(!drag.moved&&Math.hypot(x,y)<3) return;
+    const before=pinch();
     drag.moved=true;drag.x=event.clientX;drag.y=event.clientY;
-    if(drag.pan) chartCamera.pan=[chartCamera.pan[0]+x,chartCamera.pan[1]+y];
+    if(before) {
+      const after=pinch();
+      chartCamera.pan=[chartCamera.pan[0]+after.x-before.x,chartCamera.pan[1]+after.y-before.y];
+      if(before.span>5) chartCamera.zoom=clamp(chartCamera.zoom*after.span/before.span,.57,12);
+    }
+    else if(drag.pan) chartCamera.pan=[chartCamera.pan[0]+x,chartCamera.pan[1]+y];
     else {
       chartCamera.yaw+=x*.009;
       chartCamera.pitch=clamp(chartCamera.pitch+y*.008,-Math.PI*.64,Math.PI*.64);
@@ -2817,15 +2915,17 @@ function openChart() {
     drawChart();
   };
   canvas.onpointerup=event=>{
+    const drag=drags.get(event.pointerId);
     if(drag&&!drag.moved&&event.button===0) {
       const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
       const hit=chartUI.hit.map(item=>({...item,range:Math.hypot(item.at[0]-x,item.at[1]-y)})).filter(item=>item.range<13)
         .sort((a,b)=>a.range-b.range||b.weight-a.weight||a.z-b.z)[0];
       if(hit) pickChart(hit.id);
     }
-    drag=null;
+    drags.delete(event.pointerId);
   };
-  canvas.onpointercancel=()=>{drag=null;};canvas.oncontextmenu=event=>event.preventDefault();
+  canvas.onpointercancel=canvas.onlostpointercapture=event=>drags.delete(event.pointerId);
+  canvas.oncontextmenu=event=>event.preventDefault();
   canvas.addEventListener('wheel',event=>{event.preventDefault();zoom(Math.exp(-Math.sign(event.deltaY)*.18));},{passive:false});
   canvas.onkeydown=event=>{
     const axes={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
@@ -4599,6 +4699,13 @@ const tutorialCopy=[
   ['STOP AT THE BANDS','Hold Shift to brake. Q and E roll. F levels the craft.'],
   ['CROSSWELL','Find the amber route. Steward’s job is also in the mission log.']
 ];
+const touchTutorial=[
+  ['CHECK OPTICS','Drag the Look side to face the amber ring on the cradle’s right.'],
+  ['CLEAR THE RAIL','Drag up on the Thrust side to move through the collar.'],
+  ['CHECK VERTICAL THRUST','Tap the Thrust side, then drag up to rise. Tap again to return to forward thrust.'],
+  ['STOP AT THE BANDS','Lift your thumb to settle. Tap the Look side, then drag sideways to roll.'],
+  ['CROSSWELL','Find the amber route. Pause for the mission log.']
+];
 function updateCalibration(dt) {
   if(!calibration || calibration.completed) return;
   const t=calibration;
@@ -4618,7 +4725,7 @@ function updateCalibration(dt) {
     window.setTimeout(()=>{if(calibration===t)get('calibration').hidden=true;},1800);
     return;
   }
-  const [title,copy]=tutorialCopy[step];
+  const [title,copy]=(touch.enabled?touchTutorial:tutorialCopy)[step];
   setText('tutorialTitle',title);
   setText('tutorialLine',copy);
 }
@@ -4690,7 +4797,7 @@ function updateScore() {
   scoreFilter.frequency.setTargetAtTime(wet?790:1580,audio.currentTime,.36);
 }
 
-const DEBUG=ABYSS&&new URLSearchParams(location.search).get('debug')==='1';
+let DEBUG=ABYSS&&new URLSearchParams(location.search).get('debug')==='1';
 const debugSurvey=['T01','N01','N02','P01','P01A','T02A','P02A','G02','P02B','P02C','G03','T03','T04','T05',
   'U01','L_ON','D01','P03A','P03B','P03_DIAL','P03C','G05','T07','T08A','T08B','P04A','P04B','P04C','T09'];
 const debugWell=['WSTART','WLASER','WTEST','WFEED','WROSTER','WNEAR','WFAR','WPULSE','WOPT','WLIVE','WSERIAL','WRETURN','WREPORT','WEXIT'];
@@ -4760,6 +4867,12 @@ function jumpDebug(chapter,preset,region,art) {
   const current=preset==='current';
   const target=current?mission:debugState(chapter,preset),pose=debugPose(region,target,art);
   if(!pose) {setText('debugStatus','Mica cannot fit at this location in the selected state.');return;}
+  if(!DEBUG) {
+    if(debugReturn!=='briefing') saveFlight();
+    DEBUG=true;
+    const url=new URL(location.href);url.searchParams.set('debug','1');
+    try {history.replaceState(history.state,'',url);} catch {}
+  }
   if(!current) {
     mission=target;timer=recoveries=contacts=0;
     restoreChart();visited.clear();loadActivityHistory();
@@ -4789,8 +4902,12 @@ function jumpDebug(chapter,preset,region,art) {
 }
 
 function openDebug() {
-  if(!DEBUG||!['briefing','fly','pause','disabled','finish','wellFinish'].includes(mode)) return;
+  if(!ABYSS||!['briefing','fly','pause','disabled','finish','wellFinish'].includes(mode)) return;
   debugReturn=mode;setMode('debug');
+}
+function exitDebug() {
+  const url=new URL(location.href);url.searchParams.delete('debug');
+  location.replace(url);
 }
 function fillDebug() {
   const form=get('debugForm'),chapter=get('debugStage'),location=get('debugLocation'),phase=get('debugPhase');
@@ -4817,18 +4934,132 @@ function fillDebug() {
   fill();chapter.focus();
 }
 
+function createTouchFlight() {
+  const enabled=CAMPAIGN&&(matchMedia('(pointer: coarse)').matches||
+    matchMedia('(pointer: none)').matches&&matchMedia('(any-pointer: coarse)').matches);
+  const orientation=matchMedia('(orientation: portrait)');
+  const zones=get('touchZones'), action=get('touchAction'), active=new Map();
+  const marks={move:get('touchMoveMark'),look:get('touchLookMark')};
+  let vertical=false, rolling=false, mirrored=preference('touchSwap')==='on';
+  const tapRadius=8, maximum=52;
+  const deadZone=distance=>Math.sign(distance)*clamp((Math.abs(distance)-tapRadius)/(maximum-tapRadius),0,1);
+  const detail=()=>active.get('look');
+  const text=()=>{
+    setText('touchMoveLabel',vertical?'Rise / Dive':'Thrust');
+    setText('touchLookLabel',rolling?'Roll':'Look');
+    zones.classList.toggle('swapped',mirrored);
+  };
+  const clear=()=>{
+    const held=[...active.values()];
+    active.clear();
+    for(const pointer of held)
+      if(pointer.element.hasPointerCapture(pointer.id)) pointer.element.releasePointerCapture(pointer.id);
+    for(const mark of Object.values(marks)) mark.hidden=true;
+    action.classList.remove('pressed');
+  };
+  function start(event,zone) {
+    if(mode!=='fly'||orientation.matches||event.pointerType!=='touch'||active.has(zone)) return;
+    const kind=zone==='look'&&event.currentTarget===action?action.dataset.kind:zone;
+    if(!kind) return;
+    event.preventDefault();
+    if(zone==='look'&&kind!=='look'&&lockId) {hold=0;holdingId=null;}
+    const pointer={id:event.pointerId,element:event.currentTarget,x:event.clientX,y:event.clientY,
+      dx:0,dy:0,travel:0,time:performance.now(),kind,target:kind==='use'?(lockId||focused?.id):null,
+      hold:kind==='use'&&Boolean(lockId),used:false};
+    active.set(zone,pointer);
+    pointer.element.setPointerCapture(pointer.id);
+    if(kind==='fire') fireWell();
+    if(kind==='fire'||kind==='use') action.classList.add('pressed');
+    else moveMark(zone,pointer);
+  }
+  function moveMark(zone,pointer) {
+    const mark=marks[zone];
+    mark.style.left=pointer.x+clamp(pointer.dx,-maximum,maximum)+'px';
+    mark.style.top=pointer.y+clamp(pointer.dy,-maximum,maximum)+'px';
+    mark.hidden=false;
+  }
+  function move(event,zone) {
+    const pointer=active.get(zone);
+    if(pointer?.id!==event.pointerId) return;
+    pointer.dx=event.clientX-pointer.x;pointer.dy=event.clientY-pointer.y;
+    pointer.travel=Math.max(pointer.travel,Math.hypot(pointer.dx,pointer.dy));
+    if(pointer.kind==='move'||pointer.kind==='look') moveMark(zone,pointer);
+  }
+  function end(event,zone) {
+    const pointer=active.get(zone);
+    if(pointer?.id!==event.pointerId) return;
+    if(event.type==='pointerup') move(event,zone);
+    active.delete(zone);
+    marks[zone].hidden=true;
+    action.classList.toggle('pressed',Boolean(detail()&&detail().kind!=='look'));
+    if(event.type!=='pointerup'||mode!=='fly'||pointer.travel>=tapRadius) return;
+    if(pointer.kind==='use'&&!pointer.hold&&!pointer.used&&focused?.id===pointer.target) {
+      stepFixture(focused);
+    } else if(performance.now()-pointer.time<250) {
+      if(pointer.kind==='move') vertical=!vertical;
+      if(pointer.kind==='look') rolling=!rolling;
+      text();
+    }
+  }
+  function attach(element,zone) {
+    element.addEventListener('pointerdown',event=>start(event,zone));
+    element.addEventListener('pointermove',event=>move(event,zone));
+    for(const type of ['pointerup','pointercancel','lostpointercapture']) element.addEventListener(type,event=>end(event,zone));
+  }
+  if(enabled) {
+    document.body.classList.add('touch-flight');
+    text();
+    attach(get('touchMove'),'move');attach(get('touchLook'),'look');attach(action,'look');
+    orientation.addEventListener('change',()=>{
+      clear();
+      if(mode==='fly'&&orientation.matches) {saveFlight();setMode('pause');}
+    });
+    action.addEventListener('click',event=>{
+      if(event.detail!==0||mode!=='fly') return;
+      if(action.dataset.kind==='fire') fireWell();
+      else if(action.dataset.kind==='use'&&!lockId&&focused) stepFixture(focused);
+    });
+  }
+  return {
+    enabled,portrait:()=>enabled&&orientation.matches,clear,
+    swap() {mirrored=!mirrored;preference('touchSwap',mirrored?'on':'off');text();return mirrored;},
+    mirrored:()=>mirrored,
+    axes() {
+      const left=active.get('move'),right=detail(),aim=right?.kind==='look'||right?.kind==='fire';
+      const moveX=left?deadZone(left.dx):0,moveY=left?-deadZone(left.dy):0;
+      const lookX=aim?deadZone(right.dx):0,lookY=aim?-deadZone(right.dy):0;
+      return {strafe:moveX,thrust:vertical?0:moveY,rise:vertical?moveY:0,yaw:rolling?0:-lookX,
+        pitch:lookY,roll:rolling?lookX:0};
+    },
+    holding(id) {
+      const pointer=detail();
+      return Boolean(pointer?.kind==='use'&&pointer.hold&&pointer.target===id&&!pointer.used&&pointer.travel<tapRadius);
+    },
+    useComplete() {if(detail()?.kind==='use') detail().used=true;},
+    shooting:()=>detail()?.kind==='fire',
+    update(canFire) {
+      if(!enabled) return;
+      const held=detail()?.kind, kind=held==='use'||held==='fire'?held:focused||lockId?'use':canFire?'fire':'';
+      action.hidden=!kind;
+      action.dataset.kind=kind;
+      setText('touchAction',kind==='fire'?'Fire':lockId&&kind==='use'?'Hold':'Use');
+    }
+  };
+}
+
 const get=id=>document.getElementById(id);
 const overlay=get('overlay'), hud=get('hud'), keys=new Set(), captions=[];
 const bindings=new Set(['KeyW','KeyA','KeyS','KeyD','KeyC','Space','KeyQ','KeyE','ArrowUp','ArrowDown',
   'ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Escape','KeyF','KeyR','KeyM','KeyN','KeyJ','KeyB','KeyX','KeyL','KeyV',
   'Equal','Minus','NumpadAdd','NumpadSubtract','KeyZ']);
-const slot=DEBUG?'brine-relay-abyss-debug-':ABYSS?'brine-relay-abyss-':'brine-relay-navigation-';
 function preference(key,value) {
+  const slot=DEBUG?'brine-relay-abyss-debug-':ABYSS?'brine-relay-abyss-':'brine-relay-navigation-';
   try {
     if(value!==undefined) localStorage.setItem(slot+key,value);
     return localStorage.getItem(slot+key);
   } catch { return null; }
 }
+const touch=createTouchFlight();
 let mouseLook=preference('mouse')!=='off', showWriting=preference('writing')!=='off';
 let muted=preference('muted')==='on', silt=preference('silt')!=='off';
 let musicOn=preference('music')!=='off',showMinimap=preference('minimap')!=='off';
@@ -4986,13 +5217,14 @@ function audioLevel() {
 }
 function clearInput() {
   keys.clear();
+  touch.clear();
   pointerX=pointerY=0;
   hold=0;
   holdingId=null;
   thrust=velocity=angular=[0,0,0];
 }
 function capture() {
-  if(!mouseLook||!canvas.requestPointerLock||document.pointerLockElement===canvas) return;
+  if(touch.enabled||!mouseLook||!canvas.requestPointerLock||document.pointerLockElement===canvas) return;
   try {
     canvas.requestPointerLock()?.catch(()=>announce('Mouse capture unavailable. Use the arrow keys to look.',3.5));
   } catch { announce('Mouse capture unavailable. Use the arrow keys to look.',3.5); }
@@ -5145,6 +5377,7 @@ const templates={briefing:'briefing',intro:'introPanel',transmit:'transmitPanel'
   schematic:'schematicPanel',log:'logPanel',map:'chartPanel',finish:'finishPanel',repair:'repairPanel',wellFinish:'wellFinishPanel',
   debug:'debugPanel'};
 function setMode(next) {
+  if(next==='fly'&&touch.portrait()) next='pause';
   if(mode!==next) stopRadio();
   mode=next;
   clearInput();
@@ -5179,6 +5412,19 @@ function setMode(next) {
   if(next==='pause') {
     get('resume').onclick=()=>{audioReady();setMode('fly');};
     get('restart').onclick=()=>setMode('briefing');
+    get('debugPause').hidden=!ABYSS;get('debugPause').onclick=openDebug;
+    get('debugExit').hidden=!DEBUG;get('debugExit').onclick=exitDebug;
+    get('touchChart').hidden=!mission.flags.has('N01');get('touchChart').onclick=()=>showChart('pause');
+    get('touchLamp').hidden=!mission.flags.has('U01');
+    toggleButton('touchLamp',()=>['Work lamp',mission.flags.has('lampOn')],toggleLamp);
+    get('touchLens').hidden=!mission.flags.has('N02');
+    toggleButton('touchLens',()=>['180° lens',wideLens],toggleLens);
+    get('touchLevel').onclick=()=>{levelView();setMode('fly');};
+    get('touchLog').onclick=()=>{logReturn='pause';setMode('log');};
+    get('touchRecover').onclick=()=>{restoreCheckpoint();setMode('fly');};
+    const swap=get('touchSwap');
+    const labelSwap=()=>swap.setAttribute('aria-pressed',String(touch.mirrored()));
+    labelSwap();swap.onclick=()=>{touch.swap();labelSwap();};
     setMenus('optionsMouse','optionsWriting');
     get('autoPulseToggle').hidden=!CAMPAIGN;
     toggleButton('autoPulseToggle',()=>['Auto-fire',autoPulse],()=>{autoPulse=!autoPulse;preference('autoPulse',autoPulse?'on':'off');});
@@ -5295,12 +5541,13 @@ function updateHud() {
   let name='',hint='';
   if(lockId) {
     [name,hint]=copy[lockId];
-    hint=keys.has('KeyX')?'Keep the lamp centered · '+hold.toFixed(1)+' / 1.5 s':hint;
+    hint=keys.has('KeyX')||touch.holding(lockId)?'Keep the lamp centered · '+hold.toFixed(1)+' / 1.5 s':
+      touch.enabled?'Center the target and press Hold':hint;
   } else if(focused) {
     const {id}=focused;
     [name,hint]=copy[id]||[focused.name,'Read log detail'];
-    if(id==='P04B'||id==='P04C') hint='Aim at the '+(id==='P04B'?'steady':'paired')+' lamp then hold X';
-    else hint='X · '+hint;
+    if(id==='P04B'||id==='P04C') hint='Aim at the '+(id==='P04B'?'steady':'paired')+' lamp, then '+(touch.enabled?'press Hold':'hold X');
+    else if(!touch.enabled) hint='X · '+hint;
   } else if(lock) {
     name='Interlock closed';
     hint=gateMessages[lock.id]||lock.rule;
@@ -5310,29 +5557,33 @@ function updateHud() {
   if(timer>toastUntil) get('toast').hidden=true;
   document.body.classList.toggle('hit',impactAge>0);
   document.body.classList.toggle('damaged',timer-battle.hurtAt<.25);
+  touch.update(!get('laserStatus').hidden);
 }
 function updateFlight(dt) {
   if(!dt) return;
   timer+=dt;
   impactAge=Math.max(0,impactAge-dt);
-  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
+  const input=touch.axes();
+  const axis=(a,b,thumb=0)=>clamp(Number(keys.has(a))-Number(keys.has(b))+thumb,-1,1);
   const braking=keys.has('ShiftLeft')||keys.has('ShiftRight');
   const steering=braking&&isWell(mission.flags)&&mission.flags.has('WLASER')?.77:1.89;
-  const angles=[-axis('ArrowRight','ArrowLeft')*steering,axis('ArrowUp','ArrowDown')*steering,axis('KeyE','KeyQ')*1.99]
+  const angles=[-axis('ArrowRight','ArrowLeft',-input.yaw)*steering,axis('ArrowUp','ArrowDown',input.pitch)*steering,
+    axis('KeyE','KeyQ',input.roll)*1.99]
     .map((goal,i)=>turnStep(angular[i],goal,dt));
   angular=angles.map(value=>value.rate);
   const yaw=angles[0].angle-clamp(pointerX,-180,180)*.00245, pitch=angles[1].angle-clamp(pointerY,-180,180)*.00245;
   if(yaw||pitch||angles[2].angle) view=changeView(view,yaw,pitch,angles[2].angle);
   pointerX=pointerY=0;
   if(Math.abs(view.forward[1])<.965) lastNose=unit([view.forward[0],0,view.forward[2]]);
-  const vector=add(add(scale(view.forward,axis('KeyW','KeyS')),scale(view.right,axis('KeyD','KeyA'))),scale(view.up,axis('Space','KeyC')));
+  const vector=add(add(scale(view.forward,axis('KeyW','KeyS',input.thrust)),scale(view.right,axis('KeyD','KeyA',input.strafe))),
+    scale(view.up,axis('Space','KeyC',input.rise)));
   const speed=braking?CRAWL_SPEED:lerp(8.4,7.7,immersion);
   const rate=braking?BRAKE_RATE:!length(vector)?RELEASE_RATE:dot(vector,velocity)<-.15?REVERSE_RATE:THRUST_RATE;
   if(dirtyWorld||!collision||movingShutters.size) {
     for(const [id,start] of movingShutters) if(timer-start>=.72) movingShutters.delete(id);
     collision=navigator(mission,regionNow);dirtyWorld=false;
   }
-  const response=flightStep(thrust,velocity,scale(unit(vector),speed),rate,dt);
+  const response=flightStep(thrust,velocity,scale(unit(vector),speed*Math.min(1,length(vector))),rate,dt);
   const drift=scale(response.travel,1/dt);
   const nearGuards=battle.guards.filter(guard=>guard.health&&guard.room===roomNow&&length(difference(guard.position,position))<1.55);
   const clearanceAt=nearGuards.length?nearGuards.map(guard=>[guard.position,guardFit(guard,length(difference(guard.position,position)))]):null;
@@ -5374,17 +5625,20 @@ function updateFlight(dt) {
   immersion=lerp(immersion,wet,1-Math.exp(-6*dt));
   focused=readablePoint(position,view,roomNow,collision);
   lockId=aimingBeacon(position,view,roomNow,collision)||aimingWellLatch(position,view,roomNow,collision);
-  if(!lockId||!keys.has('KeyX')||lockId!==holdingId) hold=0;
+  const interacting=lockId&&(keys.has('KeyX')||touch.holding(lockId));
+  if(!interacting||lockId!==holdingId) hold=0;
   holdingId=lockId;
-  if(lockId&&keys.has('KeyX')) {
+  if(interacting) {
     hold+=dt;
     if(hold>=1.5) {
       actionAt(lockId);
+      touch.useComplete();
       hold=0;
       holdingId=null;
     }
   }
   updateCombat(battle,position,roomNow,timer,dt,collision);
+  if(touch.shooting()) fireWell();
   if(autoPulse&&roomNow&&battle.guards.some(guard=>guard.well&&guard.awake&&guard.health&&guard.room===roomNow)) fireWell(true);
   updateWellHazards(timer);
   if(!battle.hull) {saveFlight();setMode('disabled');return;}
@@ -5400,18 +5654,19 @@ get('pause').onclick=()=>setMode('pause');
 get('lampToggle').onclick=toggleLamp;
 get('level').onclick=levelView;
 get('log').onclick=()=>{logReturn='fly';setMode('log');};
-function showChart() {
+function showChart(returnTo='fly') {
   if(!mission.flags.has('N01')) {announce('Find the Mapping Module at Crosswell.');return;}
-  chartReturn='fly';setMode('map');
+  chartReturn=returnTo;setMode('map');
 }
-get('openChart').onclick=showChart;
+get('openChart').onclick=()=>showChart();
 get('lensToggle').onclick=toggleLens;
 get('minimapHide').onclick=toggleMinimap;
 get('writing').onclick=()=>writingState(!showWriting);
 function refreshFullscreen() {setText('fullscreenToggle',document.fullscreenElement?'Exit fullscreen':'Fullscreen');}
 document.addEventListener('fullscreenchange',refreshFullscreen);
 canvas.addEventListener('click',()=>{if(mode==='fly') capture();});
-canvas.addEventListener('mousedown',event=>{if(event.button===0&&(!mouseLook||document.pointerLockElement===canvas)) fireWell();});
+canvas.addEventListener('mousedown',event=>{if(!event.sourceCapabilities?.firesTouchEvents&&event.button===0&&
+  (!mouseLook||document.pointerLockElement===canvas)) fireWell();});
 document.addEventListener('pointerlockchange',()=>{
   const locked=document.pointerLockElement===canvas;
   if(locked) {
@@ -5425,7 +5680,7 @@ document.addEventListener('mousemove',event=>{
 window.addEventListener('keydown',event=>{
   if(event.ctrlKey||event.metaKey||event.altKey) return;
   const code=event.code;
-  if(DEBUG&&!event.repeat&&code==='F2') {
+  if(ABYSS&&!event.repeat&&code==='F2') {
     event.preventDefault();
     if(mode==='debug') setMode(debugReturn);else openDebug();
     return;
@@ -5500,6 +5755,7 @@ if(traceEnabled) Object.defineProperty(window,'surveyTrace',{value:(withFrames=t
   focused:focused?.id,lockId,hold,contacts,recoveries,rooms:[...visited],stats:{...stats},peak:{...peak},
   immersion,immersed,showWriting,fullArt,waterHeight:surfaceHeight(regionNow),introAge,calibration:calibration&&{...calibration},
   structuralUp:regionNow?.artUp,medium:regionNow?.medium,wellCheckpoint,
+  touch:{enabled:touch.enabled,mirrored:touch.mirrored(),axes:touch.axes(),fire:touch.shooting()},
   navigation:{wideLens,chart:structuredClone(chartSave()),route:navRoute&&{edges:navRoute.edges,points:navRoute.points,
     next:navRoute.next,blocked:navRoute.blocked?.link.id,arrival:navRoute.arrival,text:navRoute.text},
     camera:mode==='map'?structuredClone(chartCamera):null,tagLabels:mode==='map'?chartUI?.tagLabels:0,
