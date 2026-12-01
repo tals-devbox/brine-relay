@@ -1328,13 +1328,29 @@ const guardSpecs=[
   ['G01','patrol',1],['G02','skimmer',2],['G03','gatekeeper',3],['G04','skimmer',2],['G05','gatekeeper',3],
   ['G21','skimmer',3],['G22','skimmer',4],['G23','gatekeeper',5]
 ];
+const plateOffsets=[[.29,.24,.48],[-.29,.24,.48],[0,.32,.51],[.38,-.12,.47],[-.38,-.12,.47]];
+function guardPlate(guard,index) {
+  const forward=length(guard.look)>.1?guard.look:[0,0,1];
+  const right=[forward[2],0,-forward[0]];
+  const [x,y,z]=plateOffsets[index];
+  const lift=guard.kind==='gatekeeper'?y*1.35:y;
+  return {at:add(guard.position,add(scale(right,x),add([0,lift,0],scale(forward,z)))),right,forward};
+}
+function showPulseImpact(battle,room,point,direction,kind,guard=null) {
+  const used=guard?guard.total-guard.health:0;
+  const frame=guard&&used?guardPlate(guard,used-1):null;
+  battle.impacts.push({room,point:point.slice(),origin:guard?guard.position.slice():point.slice(),out:scale(direction,-1),
+    chip:frame?.at,kind,at:timer,seed:battle.shots,
+    until:timer+(kind==='burst'?1.75:kind==='chip'?.72:.29)});
+  if(battle.impacts.length>12) battle.impacts.shift();
+}
 function newBattle(flags) {
   return {hull:MAX_HULL,guards:guardSpecs.filter(([id])=>byPoint.has(id)).map(([id,kind,total])=>{
     const {room,position}=byPoint.get(id);
     return {id,kind,room,position,health:flags.has(id)?0:total,total,well:id>='G21',
       waypoints:STATION.patrols[id].route.map(offset=>oriented(room,offset)),
       nextShot:1,chargeEnd:0,openUntil:0,aim:null,damageAt:-Infinity,awake:false,look:[0,0,1]};
-  }),shots:0,hits:0,bolts:[],laser:null,focused:null,firedAt:-Infinity,hurtAt:-Infinity,safeUntil:1};
+  }),shots:0,hits:0,bolts:[],impacts:[],laser:null,focused:null,firedAt:-Infinity,hurtAt:-Infinity,safeUntil:1};
 }
 function raySphere(origin,direction,center,radius) {
   const offset=difference(center,origin);
@@ -1390,6 +1406,7 @@ function updateGuards(battle,eye,room,now,nav) {
 const guardOpen=(guard,now)=>guard.kind!=='gatekeeper'||Boolean(guard.aim)||now<guard.openUntil;
 const guardEye=guard=>add(guard.position,scale(guard.look,.59));
 function updateCombat(battle,eye,room,now,dt,nav) {
+  if(battle.impacts.length) battle.impacts=battle.impacts.filter(effect=>effect.until>now);
   updateGuards(battle,eye,room,now,nav);
   battle.bolts=battle.bolts.filter(bolt=>{
     const travel=10.2*dt;
@@ -1571,22 +1588,33 @@ function fireWell(automatic=false) {
   }
   if(automatic&&(!guardHit||!guardOpen(guardHit,timer))) return;
   battle.firedAt=timer;battle.shots++;
-  battle.laser={from:add(origin,scale(direction,Math.min(.65,nearest*.28))),to:add(origin,scale(direction,nearest)),until:timer+.17};
-  tone([660,538],.056,'triangle',.026);
+  const impact=add(origin,scale(direction,nearest));
+  battle.laser={from:add(origin,scale(direction,Math.min(.65,nearest*.28))),to:impact,
+    right:view.right.slice(),at:timer,until:timer+.15};
+  tone([760,490],.056,'triangle',.021);
   if(receiver) {
+    showPulseImpact(battle,receiver.room,impact,direction,'ricochet');
     if(mission.flags.has(receiver.id)) {announce('Receiver already latched.',1.6);return;}
     if(actionAt(receiver.id).ok) battle.hits++;
     return;
   }
   if(guardHit) {
-    if(!guardOpen(guardHit,timer)) {announce('Armor closed. Wait for its charge shutter to open.',2.5);return;}
+    if(!guardOpen(guardHit,timer)) {
+      showPulseImpact(battle,guardHit.room,impact,direction,'ricochet');
+      tone([1080,818],.038,'triangle',.022);
+      announce('Armor closed. Wait for its charge shutter to open.',2.5);return;
+    }
     guardHit.health--;guardHit.damageAt=timer;battle.hits++;
+    showPulseImpact(battle,guardHit.room,impact,direction,guardHit.health?'chip':'burst',guardHit);
+    tone(guardHit.health?[221,156]:[163,87,47],guardHit.health?.049:.108,'triangle',.027);
     if(!guardHit.health) {
       guardHit.aim=null;mission.flags.add(guardHit.id);saveFlight();
       announce('Sentry disabled.',1.5);
     }
     return;
   }
+  if(obstruction<reach&&regionNow)
+    showPulseImpact(battle,regionAt(add(impact,scale(direction,-.07)),regionNow)||regionNow,impact,direction,'ricochet');
   if(['W24','W11'].includes(roomNow?.id)) announce('Pulse struck the shielding.',1.3);
 }
 function aimingWellLatch(eye,look,room,nav) {
@@ -2069,13 +2097,14 @@ function makeFisheye(gl) {
   const quad=gl.createBuffer(), atlas=gl.createTexture(), depth=gl.createRenderbuffer(), target=gl.createFramebuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,quad);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const atlasUnit=5; // Scene textures use units 0 through 4, including the exterior vista.
   let size=0;
   return {
     begin(nextSize) {
       gl.bindFramebuffer(gl.FRAMEBUFFER,target);
       if(size===nextSize) return;
       size=nextSize;
-      gl.activeTexture(gl.TEXTURE4);
+      gl.activeTexture(gl.TEXTURE0+atlasUnit);
       gl.bindTexture(gl.TEXTURE_2D,atlas);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size*3,size*2,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
       for(const property of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,property,gl.LINEAR);
@@ -2091,10 +2120,10 @@ function makeFisheye(gl) {
       gl.viewport(0,0,w,h);
       gl.useProgram(program);
       gl.disable(gl.DEPTH_TEST);
-      gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,atlas);
+      gl.activeTexture(gl.TEXTURE0+atlasUnit);gl.bindTexture(gl.TEXTURE_2D,atlas);
       gl.uniform2f(uniforms[0],w,h);
       gl.uniform1f(uniforms[1],wideHeight(w,h));
-      gl.uniform1i(uniforms[2],4);
+      gl.uniform1i(uniforms[2],atlasUnit);
       gl.uniform1f(uniforms[3],sideScale);
       gl.bindBuffer(gl.ARRAY_BUFFER,quad);
       gl.enableVertexAttribArray(point);
@@ -2916,7 +2945,20 @@ function buildRenderer([materialAtlas,seaPlate,equipmentPlate,vistaPlate],full=A
       float q3=max(.07,dot(n,d3*inversesqrt(max(.002,f3))))/(1.+f3*lightReach.z);
       vec3 light=(ambient+keyCol*q1+fillCol*q2+accentCol*q3)*(1.-dark)+beam*vec3(.94,1.11,1.12)*(.31+.69*abs(dot(n,rd)));
       vec3 color=tint;
-      if(material>17.5&&material<25.) {
+      if(material>25.01&&material<25.53) {
+        float r=length(st*2.-1.);
+        float core=exp(-5.1*r*r)*(1.-smoothstep(.47,.99,r));
+        float halo=exp(-85.*pow(r-.57,2.))*.16*(1.-smoothstep(.75,1.,r));
+        gl_FragColor=vec4(tint,clamp((material-25.)*2.,0.,1.)*(core+halo));
+        return;
+      } else if(material>25.98&&material<26.53) {
+        vec2 cloud=st*2.-1.;
+        float curl=sin(cloud.x*9.2+cloud.y*5.1+time*.78)*sin(cloud.y*8.3-cloud.x*4.4-time*.66);
+        float body=1.-smoothstep(.12,.98,length(cloud)+.11*curl);
+        float opacity=clamp((material-26.)*2.,0.,1.);
+        gl_FragColor=vec4(mix(tint,vec3(.225,.327,.344),halfWater*.40),opacity*body*body);
+        return;
+      } else if(material>17.5&&material<25.) {
         float tile=floor(material+.5)-18.;
         vec2 uv=vec2(mod(tile,2.),floor(tile*.5))*.5+vec2(.010)+vec2(st.x,1.-st.y)*.48;
         vec3 enamel=texture2D(equipment,uv).rgb;
@@ -3887,6 +3929,7 @@ function buildRenderer([materialAtlas,seaPlate,equipmentPlate,vistaPlate],full=A
   })();
   const effects={handle:newBuffer(),count:0};
   const scatter={handle:newBuffer(),count:0};
+  const impactSmoke={handle:newBuffer(),count:0};
   function texture(source,index,uniform,mip=true) {
     gl.activeTexture(gl.TEXTURE0+index);
     const texture=gl.createTexture();allocations.textures.push(texture);
@@ -3933,6 +3976,98 @@ function buildRenderer([materialAtlas,seaPlate,equipmentPlate,vistaPlate],full=A
     const ray=scale(axis,1/span),side=unit(cross(ray,view.forward));
     const bar=length(side)>.1?side:unit(cross(ray,view.right));
     quad(mix(a,b,.5),ray,bar,span*.5,width,view.forward,tint,1);
+  }
+  function showArmor(drone,now) {
+    const stripped=drone.total-drone.health,tint=drone.kind==='gatekeeper'?[.62,.48,.31]:[.51,.65,.63];
+    for(let i=0;i<drone.total;i++) {
+      const {at,right,forward}=guardPlate(drone,i);
+      const width=i===2?.102:.146,height=i===2?.060:.104;
+      if(i<stripped) {
+        const socket=add(at,scale(forward,-.017));
+        quad(socket,right,UP,width*.83,height*.9,forward,[.10,.14,.16],TILE.rubber);
+        const warmth=.44+.22*Math.sin(now*9+i*1.72);
+        quad(add(socket,scale(forward,.016)),right,UP,width*.5,.018,forward,scale([.99,.33,.12],warmth),1);
+      } else {
+        quad(at,right,UP,width,height,forward,tint,TILE.steel);
+        quad(add(at,add(scale(UP,height*.79),scale(forward,.012))),right,UP,width*.82,.012,forward,
+          [.71,.66,.51],TILE.bronze);
+      }
+    }
+  }
+  function impactSamples(effect,now,callback) {
+    const age=now-effect.at,burst=effect.kind==='burst',chip=effect.kind==='chip',room=effect.room;
+    const wet=waterAt(effect.origin,room)>.5;
+    const distance=wet?(1-Math.exp(-1.65*age))/1.65:age;
+    const amount=burst?(silt?22:13):chip?9:6;
+    for(let i=0;i<amount;i++) {
+      const n=i+effect.seed*.418,phase=n*2.39996,pitch=Math.sin(n*7.891);
+      const radial=unit([Math.cos(phase),pitch,Math.sin(phase)]);
+      const vector=unit(add(radial,scale(effect.out,burst?.15:.96)));
+      const metallic=burst?i<11:chip&&i===0;
+      const speed=metallic?(burst?2.05+(i%4)*.62:1.75):3.1+(i%4)*.87;
+      const start=burst?add(effect.origin,scale(radial,.21+(i%4)*.066)):metallic?effect.chip:effect.point;
+      const p=add(start,add(scale(vector,speed*distance),[0,wet?age*.11:-age*age*1.7,0]));
+      if(!isInside(p,room,.024)) continue;
+      callback(p,vector,metallic,i,age,burst);
+    }
+  }
+  function drawImpacts(visible,view,now) {
+    for(const effect of battle.impacts) {
+      if(!visible.has(effect.room)) continue;
+      impactSamples(effect,now,(p,v,metallic,i,elapsed,bursting)=>{
+        if(!metallic) {
+          const fade=1-elapsed/(bursting?.65:.26);
+          if(fade<=0) return;
+          const tint=i%3===0?GOLD:effect.kind==='ricochet'?[.61,.87,.97]:[1.11,.55,.23];
+          pulseTrail(add(p,scale(v,-(.09+.15*fade))),p,.016+fade*.012,scale(tint,.30+.70*fade),view);
+          return;
+        }
+        const angle=elapsed*(3.2+i*.22)+i*.73;
+        const u=unit(add(scale(view.right,Math.cos(angle)),scale(view.up,Math.sin(angle))));
+        const axis=unit(add(v,scale(view.forward,.23)));
+        const size=(bursting?.118+(i%4)*.038:.184)*clamp((effect.until-now)*3.5,0,1);
+        polygon([add(p,scale(u,-size)),add(p,scale(axis,size*.9)),add(p,scale(u,size*.83)),
+          add(p,scale(axis,-size*.44))],view.forward,i%3===0?[.62,.46,.32]:[.46,.63,.65],TILE.steel);
+      });
+    }
+  }
+  function drawImpactSmoke(visible,view,time,now,wet) {
+    const smoke=(p,age,duration,color,radius)=>{
+      const live=age/duration;
+      if(live<0||live>=1) return;
+      const alpha=Math.min(1,live*8+.28)*(1-live)*.71;
+      const size=radius*(.50+live*1.23);
+      quad(p,view.right,view.up,size,size*.85,view.forward,color,26+alpha*.5,shadeUV);
+    };
+    for(const drone of battle.guards) {
+      if(!drone.well||!drone.health||drone.health===drone.total||!visible.has(drone.room)) continue;
+      const lost=drone.total-drone.health,port=guardPlate(drone,lost-1);
+      for(let j=0;j<Math.min(6,lost+2);j++) {
+        const age=(now-drone.damageAt+j*.19)%1.15;
+        const p=add(port.at,[Math.sin(j*2.1+now*2.9)*.092,.10+age*.53,-age*.28]);
+        if(isInside(p,drone.room)) smoke(p,age,1.15,[.38,.429,.45],.148+lost*.048);
+      }
+    }
+    for(const effect of battle.impacts) {
+      if(effect.kind==='ricochet'||!visible.has(effect.room)) continue;
+      const burst=effect.kind==='burst';
+      const since=now-effect.at;
+      if(burst&&since<.34) {
+        const strength=1-since/.34, radius=.32+since*2.12;
+        quad(effect.origin,view.right,view.up,radius,radius,view.forward,[1.19,.72,.30],25+.43*strength,shadeUV);
+      }
+      for(let i=0;i<(burst?(silt?8:4):2);i++) {
+        const age=now-effect.at-i*.048;
+        const drift=(burst?.61:.24)*Math.max(age,0);
+        const p=add(effect.origin,[Math.cos(i*2.4)*drift,.12+Math.max(age,0)*.58,Math.sin(i*2.4)*drift]);
+        if(isInside(p,effect.room)) smoke(p,age,burst?1.41:.64,burst?[.40,.382,.352]:[.43,.48,.49],burst?.30:.15);
+      }
+    }
+    if(!data.length) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER,impactSmoke.handle);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);
+    impactSmoke.count=data.length/12;data=[];
+    lighting(regionNow,time,wet);draw(impactSmoke);
   }
   function visibleRegions(origin,eye,view,square) {
     const touched=new Set([origin]),front=[{region:origin,depth:0}], result=[];
@@ -4148,6 +4283,7 @@ function buildRenderer([materialAtlas,seaPlate,equipmentPlate,vistaPlate],full=A
       const glow=flightTime-target.damageAt<.12?[.24,.12,.06]:zero;
       lighting(target.room,time,wet);
       draw(guardMesh[target.well?(target.kind==='gatekeeper'?'wellSentry':'wellScout'):target.kind],xz,yaw,glow);
+      if(target.well) showArmor(target,flightTime);
       if(target.kind==='gatekeeper') draw(guardMesh[guardOpen(target,flightTime)?'exposed':'cowl'],xz,yaw,
         target.aim?[.40,.14,.03]:zero);
       if(target.kind==='skimmer'&&target.aim) {
@@ -4164,12 +4300,18 @@ function buildRenderer([materialAtlas,seaPlate,equipmentPlate,vistaPlate],full=A
       } else streak(from,to,.044,RED,view);
     }
     if(battle.laser&&flightTime<battle.laser.until) {
-      const {from,to}=battle.laser;
+      const {from,to,right,at}=battle.laser;
       if(dot(difference(to,from),beamAxis)>0) {
-        for(const side of [-1,1]) pulseTrail(add(from,scale(view.right,.115*side)),to,.018,[.26,1.09,1.22],view);
-        quad(to,view.right,view.up,.068,.060,view.forward,[.47,1.10,1.26],14,shadeUV);
+        const life=clamp(1-(flightTime-at)/.15,0,1);
+        for(const side of [-1,1]) {
+          const exit=add(from,scale(right,.115*side));
+          pulseTrail(exit,to,.022+life*.009,scale([.12,.59,.79],life*.74),view);
+          pulseTrail(exit,to,.009+life*.008,scale([.53,1.16,1.27],life),view);
+        }
+        quad(to,view.right,view.up,.038+life*.057,.040+life*.057,view.forward,scale([.64,1.12,1.24],life),14,shadeUV);
       }
     }
+    drawImpacts(visible,view,flightTime);
     if(visible.has(byId.get('R17'))) for(const [id,beacon] of Object.entries(beaconGeometry)) {
       const phase=time%1.5;
       const color=mission.flags.has(id)?MINT:id==='P04B'||phase<.16||(phase>.31&&phase<.47)?GOLD:[.20,.13,.06];
@@ -4312,6 +4454,7 @@ function buildRenderer([materialAtlas,seaPlate,equipmentPlate,vistaPlate],full=A
       lighting(byId.get(id),time,wet);
       draw(mesh);
     }
+    drawImpactSmoke(visible,view,time,now,wet);
     drawScatter(visible,view,eye,time,wet);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
