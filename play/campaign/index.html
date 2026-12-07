@@ -436,7 +436,9 @@ body.damaged .glass { box-shadow:inset 0 0 14vmin #ad402b9c; }
   outline:2px solid #b8eedd; outline-offset:3px;
 }
 
-.campaign-menu{display:inline-flex;align-items:center;padding:8px 11px;border:1px solid #608b8f;border-radius:7px;color:#d8eee6;text-decoration:none;font-size:13px}.campaign-menu:hover{border-color:#aaffd9;color:#fff}</style>
+.campaign-menu{display:inline-flex;align-items:center;padding:8px 11px;border:1px solid #608b8f;border-radius:7px;color:#d8eee6;text-decoration:none;font-size:13px}.campaign-menu:hover{border-color:#aaffd9;color:#fff}
+#routeCue.fire:not(.offscreen) {width:24px;height:24px;border:2px solid #ffe1a3;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 8px #ffca80ad}
+</style>
 </head>
 <body>
 <canvas id="flight" aria-label="Underwater station, first-person view"></canvas>
@@ -974,7 +976,7 @@ function recover(state) {
   return {...state,room,practice:0};
 }
 
-const BUILD='Single-player Campaign · 1.0.0';
+const BUILD='Single-player Campaign · 1.0.1';
 const RADIUS=.52;
 const UP=[0,1,0];
 const DIRS=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
@@ -3473,10 +3475,13 @@ function syncNavigation(force=false) {
 }
 
 function paintFlightCue() {
-  const marker=get('routeCue'), guided=assistantWaypoint(), p=navRoute?.next||guided;
+  const marker=get('routeCue'), guided=assistantWaypoint();
   const showGuide=PRESSURE_REFIT&&assistantOn;
+  const local=localManifoldCue();
+  const mapNext=local?null:navRoute?.next, p=mapNext||guided;
+  marker.classList.toggle('fire',local?.kind==='fire');
   get('assistStatus').hidden=!showGuide;
-  if(showGuide) setText('assistStatus',navRoute?.next?'Following your marked destination':guideStatus);
+  if(showGuide) setText('assistStatus',mapNext?'Following your marked destination':guideStatus);
   marker.hidden=!p;
   if(!p) return;
   const delta=unit(difference(p,position)),x=dot(delta,view.right),y=dot(delta,view.up),z=dot(delta,view.forward);
@@ -3494,7 +3499,7 @@ function paintFlightCue() {
   const edge=z<=0||fit>1;
   marker.style.left=w*.5+dx/fit+'px';marker.style.top=h*.5+dy/fit+'px';
   marker.style.setProperty('--cue-angle',(edge?Math.atan2(dy,dx)+Math.PI*.5:0)+'rad');
-  marker.classList.toggle('offscreen',edge);marker.classList.toggle('gate',Boolean(navRoute?.blocked)||!navRoute?.next);
+  marker.classList.toggle('offscreen',edge);marker.classList.toggle('gate',!mapNext||Boolean(navRoute?.blocked));
 }
 
 function toggleLens() {
@@ -3551,13 +3556,14 @@ function paintMinimap() {
   if(!size) return;
   minimapTime=timer;
   const forward=view.forward,up=view.up;
-  const next=navRoute?.next||null,last=minimapSample;
+  const localCue=localManifoldCue();
+  const next=(localCue?localCue.next:navRoute?.next)||null,last=minimapSample;
   if(last&&canvas.width===size&&regionNow===last.region&&mission.flags===last.flags&&chartDestination===last.destination&&
-    movingShutters.size===last.shutters&&Boolean(next)===Boolean(last.next)&&
+    localCue?.kind===last.cue&&movingShutters.size===last.shutters&&Boolean(next)===Boolean(last.next)&&
     (!next||length(difference(next,last.next))<.15)&&length(difference(position,last.at))<.18&&
     dot(forward,last.forward)>.9994&&dot(up,last.up)>.9994&&last.zoom===miniZoom) return;
   minimapSample={at:position.slice(),region:regionNow,flags:mission.flags,destination:chartDestination,
-    shutters:movingShutters.size,next,forward,up,zoom:miniZoom};
+    shutters:movingShutters.size,next,forward,up,zoom:miniZoom,cue:localCue?.kind};
   if(canvas.width!==size) canvas.width=canvas.height=size;
   const ctx=canvas.getContext('2d'),center=size*.5,scaleMap=(size-16)/50*miniZoom;
   const project=p=>{
@@ -3624,14 +3630,15 @@ function paintMinimap() {
       legs.push({id,range:[a,b]});
     }
   }
-  let localRoute=chartDestination?navRoute:null,goal=chartDestination?navRoute?.target?.at:null;
-  const step=chartDestination?null:nextMapGoal();
+  let localRoute=localCue?(next&&localCue.kind!=='fire'?{points:[next]}:null):chartDestination?navRoute:null;
+  let goal=localCue?next:chartDestination?navRoute?.target?.at:null;
+  const step=chartDestination||localCue?null:nextMapGoal();
   if(step&&known.has(step.room)) {
     goal=step.position;
     localRoute=routeBetween(regionNow,position,step.room,step.position,mission,known);
   }
   if(localRoute?.points.length) {
-    const color=localRoute.blocked?'#ffc181':'#aaffdf';
+    const color=localCue||localRoute.blocked?'#ffc181':'#aaffdf';
     drawTrack([position,...localRoute.points],color,2.6,localRoute.blocked?[4,4]:[]);
   }
   if(goal&&nearby(goal)) {
@@ -3644,7 +3651,7 @@ function paintMinimap() {
   const tip=(r,a)=>[center+Math.cos(angle+a)*r,center+Math.sin(angle+a)*r];
   line([tip(8,0),tip(6,2.45),[center,center],tip(6,-2.45)],'#edfff7',1.2,[],'#a3ffe4');
   if(traceEnabled) minimapModel={rooms:plotted,ghosts,legs,plane:planeCorners,up,heading:forward,
-    width:size,zoom:miniZoom,destination:goal,routeSource:chartDestination?'marked':goal?'mission':null};
+    width:size,zoom:miniZoom,destination:goal,routeSource:localCue?'mission':chartDestination?'marked':goal?'mission':null};
 }
 
 function chartHull(region) {
@@ -4001,9 +4008,51 @@ function assistantBlock(from,at,goal,state) {
   }
   return 'A closed door blocks the route beyond your chart. Check the current objective.';
 }
+
+let manifoldGuideRoute=null;
+function manifoldExitGuide(region, goal) {
+  return goal.id==='WPULSE'&&(region.id==='W11'||region.kind==='passage'&&
+    region.neighbors.some(room=>room.id==='W11')&&region.neighbors.some(room=>room.id==='W12'));
+}
+function localManifoldCue() {
+  return assistantOn&&guideSample?.from===regionNow&&guideSample.flags===mission.flags&&guideSample.kind
+    ?guideSample:null;
+}
+
+function manifoldGuideLeg(id, at, destination, room, nav, state) {
+  let route=manifoldGuideRoute;
+  if(route?.id!==id||route.flags!==state.flags) route=null;
+  if(route) {
+    while(route.points.length>1&&length(difference(route.points[0],at))<.8&&
+      hullLine(at,route.points[1],nav)) route.points.shift();
+    if(!route.points.length||!hullLine(at,route.points[0],nav)) route=null;
+  }
+  if(!route) {
+    route={id,flags:state.flags,points:manifoldPath(room,at,destination,state)||[]};
+    manifoldGuideRoute=route;
+  }
+  return route.points[0]||null;
+}
+
+// The shunt is a shot target. Its firing position is a flight waypoint.
+function guideWellShunt(goal, at, nav, state) {
+  const target=byPoint.get(goal.id).position;
+  const delta=difference(target,at), range=length(delta);
+  const impact=raySphere(at,unit(delta),target,.45);
+  const clear=range>1 && impact<PULSE_RANGE &&
+    lineOpen(at,add(at,scale(unit(delta),impact)),nav);
+  const near=goal.id==='WNEAR', name=near?'near shunt':'far shunt';
+  if(clear) return {next:target,kind:'fire',status:'Aim at the '+name+' through the cage, then fire.'};
+  const next=manifoldGuideLeg(goal.id,at,goal.position,goal.room,nav,state);
+  return {next,kind:'flight',status:next?
+    (near?'Fly to the low firing lane by the entry racks.':'Follow the firing lane around the scrubber.'):
+    'Back away from the machinery to regain the firing lane.'};
+}
+
 function assistantWaypoint() {
   if(!PRESSURE_REFIT||!assistantOn) return null;
   const from=regionNow,state=mission;
+  if(from.id!=='W11') manifoldGuideRoute=null;
   const goal=(finaleStage(state.flags)?.prefix==='B'?refitCargoGoal():null)||nextMapGoal();
   if(state.flags.has('B_VALVE')&&!state.flags.has('B_COOL')||state.flags.has('B_RUN')&&!state.flags.has('B_LIFT')) {
     guideStatus='Wait for the mechanism to finish';
@@ -4013,6 +4062,12 @@ function assistantWaypoint() {
   if(guideSample?.from===from&&guideSample?.flags===state.flags&&guideSample?.goal===goal.id&&timer-guideTime<.22) return guideSample.next;
   guideTime=timer;
   const nav=collision||stationNavigator(state,from),at=position;
+  if(from===goal.room&&(goal.id==='WNEAR'||goal.id==='WFAR')) {
+    const cue=guideWellShunt(goal,at,nav,state);
+    guideStatus=cue.status;
+    guideSample={from,flags:state.flags,goal:goal.id,next:cue.next,kind:cue.kind};
+    return cue.next;
+  }
   let path=[];
   if(from.kind==='room'&&from===goal.room) {
     const axis=(goal.panelNormal||unit(difference(position,goal.position)));
@@ -4048,16 +4103,20 @@ function assistantWaypoint() {
     }).filter(Boolean).sort((a,b)=>a.score-b.score);
     path=plans[0]?.points||[];
   }
-  let next=steerRoute({points:path},at,from,state);
+  const manifoldExit=from.id==='W11'&&goal.id==='WPULSE';
+  let next=manifoldExit&&path.length
+    ?manifoldGuideLeg(goal.id,at,path.at(-1),from,nav,state)
+    :steerRoute({points:path},at,from,state);
   if(!next&&path.length&&from.kind==='room') {
     const turn=manifoldPath(from,at,path[0],state);
     if(turn?.length) next=steerRoute({points:turn},at,from,state);
   }
   guideStatus=next?
+    manifoldExitGuide(from,goal)?'Fly through the open exit to Pulse Niche.':
     from===goal.room?'Follow the amber marker to the action':
     visited.has(goal.room.id)?'Follow the amber marker through the passage':'The next objective is beyond your chart. Follow amber.':
     path.length?'Clear some space to pick up the route':assistantBlock(from,at,goal,state);
-  guideSample={from,flags:state.flags,goal:goal.id,next};
+  guideSample={from,flags:state.flags,goal:goal.id,next,kind:manifoldExitGuide(from,goal)?'exit':null};
   return next;
 }
 
